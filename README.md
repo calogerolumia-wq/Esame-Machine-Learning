@@ -1,55 +1,65 @@
-# Classificazione di handwriting con SVM e LSTM
+# ✍️ Handwriting Classification — SVM e LSTM
 
-Progetto di Machine Learning di Calogero Lumia. Ogni CSV è un task distinto:
-SVM e LSTM producono una predizione per task e il voto di maggioranza produce
-una classificazione per soggetto. La LSTM usa tutti i campioni validi della sequenza.
+Classificazione di serie temporali di scrittura mediante due approcci: una **Support Vector Machine (SVM)** su feature estratte dai task e una rete **Long Short-Term Memory (LSTM)** sulle sequenze temporali.
 
-## Dataset
+Entrambi i modelli producono una predizione per registrazione. Le predizioni vengono poi aggregate con un **voto di maggioranza** per ottenere la classificazione del soggetto.
 
-Il dataset contiene 29 soggetti, 594 CSV e 505 task utilizzabili (89 CSV vuoti),
-per 2.022.916 campioni. Le classi utilizzate sono 0 (Non autismo) e 1 (Autismo).
-La regola di codifica delle anagrafiche è descritta nella guida del progetto.
-ID, diagnosi e provenienza delle label non sono feature di ingresso.
+| | |
+|---|---|
+| **Progetto** | Classificazione di serie temporali di handwriting: confronto tra SVM e LSTM |
+| **Autore** | Calogero Lumia |
+| **Corso** | Machine Learning |
+| **Tecnologie** | Python, scikit-learn, PyTorch |
 
-## Preparazione dei dati
+---
 
-Il lettore seleziona i cinque campi iniziali dei CSV, evitando il disallineamento
-causato dalle virgole decimali nei campi display successivi. I timestamp servono
-all'ordinamento; l'asse temporale usa 5 ms tra campioni, come indicato nella consegna.
-Valori numerici mancanti vengono interpolati soltanto all'interno del task.
-Task con meno di tre campioni validi o un intero canale mancante vengono esclusi.
-`Phase` distingue contatto e stroke. Nel dataset verificato non sono necessarie
-interpolazioni o eliminazioni di timestamp; i controlli restano disponibili.
+## 📌 Indice
 
-## Modelli
+- [Introduzione](#introduzione)
+- [Dataset e preprocessing](#dataset-e-preprocessing)
+- [Requisiti](#requisiti)
+- [Struttura del codice](#struttura-del-codice)
+- [Utilizzo](#utilizzo)
+- [Confronto tra i modelli](#confronto-tra-i-modelli)
+- [Valutazione e risultati](#valutazione-e-risultati)
+- [File generati](#file-generati)
 
-La SVM usa 22 feature su tutti i campioni puliti:
+---
 
-| Quantità | Feature | Numero |
+<a id="introduzione"></a>
+## 🧠 Introduzione
+
+L'obiettivo è confrontare due rappresentazioni degli stessi dati di handwriting nella classificazione binaria **Autismo / Non autismo**, secondo la codifica delle etichette descritta nella sezione seguente.
+
+La SVM utilizza caratteristiche numeriche che riassumono posizione, pressione e movimento della penna. La LSTM elabora invece la successione temporale dei campioni e apprende una rappresentazione della registrazione durante l'addestramento.
+
+L'unità di classificazione iniziale è il **task**, corrispondente a un intero file CSV. Le righe del CSV sono campioni della stessa sequenza, non esempi indipendenti. Ogni task eredita l'etichetta del soggetto; i task non vengono suddivisi in finestre né concatenati tra loro.
+
+---
+
+<a id="dataset-e-preprocessing"></a>
+## 📂 Dataset e preprocessing
+
+### Organizzazione dei dati
+
+La cartella `data/` contiene, per ciascun soggetto, un file `Anagrafica*.txt` e una sottocartella `Csv/` con le registrazioni. Il caricamento è gestito da [data_loader.py](data_loader.py).
+
+Il dataset incluso comprende **29 soggetti** e **594 file CSV**: **505 task utilizzabili** e **89 CSV vuoti**, esclusi dall'elaborazione. Nell'esecuzione salvata non risultano ulteriori task scartati come non validi.
+
+| Classe | Codifica utilizzata | Soggetti |
 |---|---|---:|
-| X, Y, pressione | Media, deviazione standard, minimo, massimo | 12 |
-| Tempo | Durata nominale | 1 |
-| Velocità | Media e massimo del modulo | 2 |
-| Accelerazione | Media e massimo del modulo | 2 |
-| Stroke | Numero | 1 |
-| Durate degli stroke | Media, deviazione standard, massimo | 3 |
-| Contatto | Frazione di campioni a contatto | 1 |
+| **0 — Non autismo** | Indicazione esplicita di assenza oppure campo diagnostico mancante o vuoto | 15 |
+| **1 — Autismo** | Indicazione esplicita di autismo | 14 |
 
-Velocità e accelerazione usano soltanto campioni consecutivi dello stesso stroke.
-Statistiche di coordinate e pressione includono anche Hover. Lo scaler è stimato
-sul training. La SVM RBF confronta C in {0.1, 1, 10} e gamma in {scale, 0.01, 0.1}
-usando F1 dei task di validation. A parità vince la prima combinazione.
+> **Assunzione sulle etichette:** dei 15 soggetti della classe 0, uno riporta `nessuno` e 14 hanno il campo diagnostico vuoto. L'assegnazione dei campi vuoti alla classe 0 è una convenzione del progetto, non una conferma dell'assenza di autismo.
 
-La LSTM riceve sequenze complete con cinque canali: tempo relativo, X, Y, pressione,
-contatto. Le lunghezze originali variano da 127 a 57.366 campioni. Il modello ha
-un solo strato unidirezionale con 32 unità, uno strato lineare e una sigmoide.
-La soglia per la classe 1 è 0,5. Non si trasferisce lo stato tra task.
+L'ID serve ad associare i task alla persona e il campo diagnostico determina l'etichetta. **Nessuno dei due viene utilizzato come feature di ingresso.**
 
-Le statistiche dei canali sono stimate sui campioni reali di training prima del
-padding; i task più lunghi contribuiscono di più allo scaler. Batch fino a 4 task
-di lunghezza simile riducono gli zeri aggiunti a destra. Per ciascun task si usa
-l'uscita all'ultimo campione reale, non quella dopo il padding. L'ordine dei batch
-di training cambia a ogni epoca; in predizione si ripristina l'ordine dei task.
+### Preparazione delle registrazioni
+
+Il lettore utilizza le prime cinque colonne dei CSV: `Timestamp`, `PointX`, `PointY`, `Phase` e `Pressure`. In [preprocessing.py](preprocessing.py) i campioni vengono ordinati cronologicamente; i timestamp non interpretabili sono eliminati e i valori numerici mancanti vengono ricostruiti mediante interpolazione all'interno dello stesso task. Le pressioni negative sono trattate come valori mancanti. Un task con meno di tre campioni validi o un intero canale numerico mancante viene escluso.
+
+Il tempo relativo è ricostruito con un **intervallo nominale di 0,005 secondi** tra campioni, configurabile tramite `sample_interval`. I timestamp originali servono all'ordinamento, non al calcolo degli intervalli temporali: durata, velocità e accelerazione dipendono quindi da questa assunzione.
 
 Il training usa BCELoss, Adam (learning rate 0,001), clipping della norma a 1 e
 40 epoche. Si ripristinano i pesi dell'epoca con F1 di validation massimo;
@@ -122,25 +132,53 @@ I modelli e gli scaler non vengono salvati su disco.
 
 | File | Responsabilità |
 |---|---|
-| data_loader.py | Lettura e provenienza delle etichette |
-| preprocessing.py | Pulizia, sequenze complete, scaler e split |
-| feature_engineering.py | 22 feature aggregate |
-| models.py | SVM, padding, LSTM e selezione |
-| evaluation.py | Voting, metriche e salvataggio |
-| plots.py | Matrici e curve per epoca |
-| main.py | Un esperimento completo |
-| repeated_evaluation.py | Tre esperimenti e aggregazione |
-| test_project.py | Test di dati, split, scaler, padding, gradienti e ordine |
+| **Accuracy** | Frazione delle classificazioni corrette sul totale |
+| **Precision** | Tra gli esempi predetti come classe 1, frazione con etichetta 1 |
+| **Recall** | Tra gli esempi con etichetta 1, frazione riconosciuta come classe 1 |
+| **F1** | Media armonica di precision e recall |
 
-`GUIDA_PROGETTO.md` descrive formule e collegamenti alle lezioni;
-`DOMANDE_ESAME.pdf` contiene le domande per l'orale. Il padding è trattato in
-`11_PyTorch.pdf`, pp. 45–47; gli hold-out ripetuti in `19_Valutazione.pdf`, pp. 39–48.
-SVM, LSTM, Adam, BCELoss e gradient clipping sono presenti nel materiale del corso.
+Le matrici di confusione riportano le classi di riferimento sulle righe e quelle predette sulle colonne, nell'ordine `[0, 1]`. I conteggi TN, FP, FN e TP sono conservati anche in `metrics.csv`. Le metriche con denominatore nullo vengono riportate come zero.
 
-## Presentazione e discussione
+### Risultati dell'esecuzione inclusa
 
-La cartella `presentazione/` contiene [10 slide in PDF](presentazione/PRESENTAZIONE.pdf)
-e una [traccia orale](presentazione/TRACCIA_ORALE.pdf) per un'esposizione di 10–12 minuti,
-con tempi indicativi, un esempio reale di voting e risposte alle domande sui risultati.
-I sorgenti LaTeX sono modificabili. `presentazione/LEGGIMI.txt` descrive come
-rigenerare i PDF e le tabelle a partire dai risultati correnti.
+I valori seguenti provengono da [results/metrics.csv](results/metrics.csv) e si riferiscono all'esecuzione del **15 settembre 2026, ore 09:03:35 UTC**, descritta in [results/summary.txt](results/summary.txt).
+
+La SVM selezionata utilizza **`C=10.0` e `gamma="scale"`**, con F1 di validation pari a **0,7723**. Per la LSTM è stata selezionata l'**epoca 40**, con F1 di validation **0,6286** e loss di validation **0,7133**.
+
+| Modello | Livello | Corretti / totale | Accuracy | Precision | Recall | F1 |
+|---|---|---:|---:|---:|---:|---:|
+| SVM | Task | 78 / 107 | 72,90% | 81,58% | 58,49% | 68,13% |
+| LSTM | Task | 74 / 107 | 69,16% | 66,67% | 75,47% | 70,80% |
+| SVM | Soggetti | 4 / 6 | 66,67% | 100,00% | 33,33% | 50,00% |
+| LSTM | Soggetti | 6 / 6 | 100,00% | 100,00% | 100,00% | 100,00% |
+
+In questa esecuzione la SVM ottiene accuracy e precision maggiori sui task, mentre la LSTM raggiunge recall e F1 maggiori. Dopo il voting, la LSTM classifica correttamente tutti e sei i soggetti del test, mentre la SVM ne classifica correttamente quattro. L'aggregazione spiega perché una maggiore accuracy sui task non comporti necessariamente una maggiore accuracy sui soggetti.
+
+![Matrici di confusione di SVM e LSTM sui task e sui soggetti del test](results/confusion_matrices.png)
+
+> La tabella nel README è un riferimento statico all'esecuzione indicata. Una nuova esecuzione aggiorna i file in `results/`, incluso il grafico, ma non questa tabella. Per i nuovi valori consultare `summary.txt` e `metrics.csv`. Versioni delle librerie o piattaforme diverse possono produrre differenze numeriche anche con lo stesso seme.
+
+### Limiti del confronto
+
+Il test contiene soltanto **sei soggetti**: una diversa classificazione modifica l'accuracy per soggetto di circa **16,7 punti percentuali**. Inoltre, i task della stessa persona non sono osservazioni indipendenti e chi ha più registrazioni pesa maggiormente nelle metriche per task. Il risultato del 100% della LSTM riguarda quindi questo specifico hold-out, non dimostra una superiorità generale del modello.
+
+Restano rilevanti l'assegnazione dei 14 campi diagnostici vuoti alla classe 0, l'uso del tempo nominale e la possibile perdita di dettagli nel ricampionamento a 256 istanti. I risultati descrivono un esperimento sul dataset disponibile e **non costituiscono una validazione diagnostica**.
+
+---
+
+<a id="file-generati"></a>
+## 💾 File generati
+
+Al termine dell'esecuzione vengono creati o aggiornati **sette file** direttamente nella cartella `results/`:
+
+| File | Contenuto |
+|---|---|
+| [summary.txt](results/summary.txt) | Riepilogo del dataset, suddivisione, modelli selezionati, metriche, parametri e ambiente |
+| [metrics.csv](results/metrics.csv) | Confronto dei due modelli per task e per soggetto, con metriche e conteggi delle matrici |
+| [task_predictions.csv](results/task_predictions.csv) | Etichetta e predizioni SVM/LSTM per ogni task del test |
+| [subject_predictions.csv](results/subject_predictions.csv) | Voti, eventuali pareggi e classificazioni finali dei soggetti del test |
+| [subject_split.csv](results/subject_split.csv) | Assegnazione dei soggetti a training, validation e test, con ID e numero di task |
+| [lstm_history.csv](results/lstm_history.csv) | Loss di training, loss di validation e F1 di validation per ogni epoca |
+| [confusion_matrices.png](results/confusion_matrices.png) | Le quattro matrici di confusione in un'unica immagine |
+
+**Ogni esecuzione completata sovrascrive gli stessi sette file.** Per conservare un esperimento precedente, copiare o rinominare `results/` prima del nuovo avvio. Il programma non crea sottocartelle `run_*` e non salva su disco i modelli addestrati o gli scaler, che rimangono in memoria durante il confronto.
