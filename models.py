@@ -2,6 +2,7 @@
 
 import copy
 import random
+from time import perf_counter
 
 import numpy as np
 import pandas as pd
@@ -11,7 +12,32 @@ from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 from sklearn.svm import SVC
 from torch import nn
-from torch.utils.data import DataLoader, TensorDataset
+from torch.utils.data import DataLoader
+from torch.nn.utils.rnn import pad_sequence
+
+
+def pad_batch(items):
+    """Padding a destra dopo lo scaling; conserva le lunghezze reali."""
+    sequences, targets = zip(*items)
+    tensors = [torch.from_numpy(sequence) for sequence in sequences]
+    return (pad_sequence(tensors, batch_first=True),
+            torch.tensor([len(sequence) for sequence in sequences]),
+            torch.as_tensor(np.asarray(targets)))
+
+
+def sequence_loader(sequences, targets, batch_size, seed=None):
+    """Raggruppa lunghezze simili; mescola i batch di training a ogni epoca.
+
+    Il raggruppamento non usa le etichette. Nessun campione viene tagliato.
+    """
+    if batch_size < 1 or len(sequences) == 0:
+        raise ValueError("Servono sequenze e batch_size positivo.")
+    indices = np.argsort([len(sequence) for sequence in sequences], kind="stable")
+    batches = [indices[start:start + batch_size].tolist()
+               for start in range(0, len(indices), batch_size)]
+    if seed is not None:
+        np.random.default_rng(seed).shuffle(batches)
+    return DataLoader(list(zip(sequences, targets)), batch_sampler=batches, collate_fn=pad_batch)
 
 
 def set_seed(seed, cpu_threads=2):
@@ -66,23 +92,29 @@ class LSTMClassifier(nn.Module):
         self.fc = nn.Linear(hidden_size, 1)
         self.sigmoid = nn.Sigmoid()
 
-    def forward(self, sequences):
+    def forward(self, sequences, lengths=None):
         """Calcola la probabilita' della classe 1 per ogni task del batch."""
         # Non viene fornito uno stato precedente: ogni sequenza parte da zero.
         # Lo stato nascosto non viene trasferito da un CSV al successivo.
-        _, (hidden_state, _) = self.lstm(sequences)
-        # hidden_state[-1] riassume l'intera sequenza dell'unico strato.
-        return self.sigmoid(self.fc(hidden_state[-1])).squeeze(1)
+        outputs, _ = self.lstm(sequences)
+        if lengths is None:
+            lengths = torch.full((len(sequences),), sequences.shape[1], device=sequences.device)
+        lengths = lengths.to(sequences.device)
+        if bool(((lengths < 1) | (lengths > sequences.shape[1])).any()):
+            raise ValueError("Lunghezze delle sequenze non valide.")
+        # LSTM unidirezionale: il padding successivo non influenza questa uscita.
+        last_real = outputs[torch.arange(len(sequences), device=sequences.device), lengths - 1]
+        return self.sigmoid(self.fc(last_real)).squeeze(1)
 
 
 def predict_lstm(model, sequences, batch_size, device):
     """Restituisce le probabilita' nello stesso ordine delle sequenze ricevute."""
-    loader = DataLoader(TensorDataset(torch.from_numpy(sequences)), batch_size=batch_size, shuffle=False)
-    model.eval()  # Modalita' di valutazione: non vengono aggiornati i pesi.
-    probabilities = []
+    loader = sequence_loader(sequences, np.arange(len(sequences)), batch_size)
+    model.eval()  # Imposta la modalita' dei moduli; no_grad disabilita il grafo.
+    probabilities = np.empty(len(sequences), dtype=np.float32)
     with torch.no_grad():  # Non serve costruire il grafo dei gradienti per predire.
-        for (inputs,) in loader:
-            probabilities.extend(model(inputs.to(device)).cpu().numpy())
+        for inputs, lengths, indices in loader:
+            probabilities[indices.numpy()] = model(inputs.to(device), lengths).cpu().numpy()
     return np.asarray(probabilities)
 
 
@@ -92,24 +124,24 @@ def train_lstm(train_sequences, train_labels, validation_sequences, validation_l
     Restituisce il modello gia' riportato ai pesi scelti, tutte le misure per
     epoca e il numero dell'epoca selezionata. Il test non viene passato qui.
     """
-    model = LSTMClassifier(train_sequences.shape[-1], settings.hidden_size).to(device)
+    model = LSTMClassifier(train_sequences[0].shape[-1], settings.hidden_size).to(device)
     # Ogni elemento del dataset e' la coppia (intero task, label del soggetto).
-    # shuffle cambia l'ordine dei task tra i batch, non quello degli istanti.
-    dataset = TensorDataset(torch.from_numpy(train_sequences), torch.tensor(train_labels, dtype=torch.float32))
-    loader = DataLoader(dataset, batch_size=settings.batch_size, shuffle=True,
-                        generator=torch.Generator().manual_seed(settings.seed))
+    # Il mescolamento cambia l'ordine dei batch, non quello degli istanti.
+    train_labels = np.asarray(train_labels, dtype=np.float32)
     criterion = nn.BCELoss()  # Errore fra probabilita' sigmoide e label binaria.
     optimizer = torch.optim.Adam(model.parameters(), lr=settings.learning_rate)
     best_key, best_state, best_epoch = (-1.0, -float("inf")), None, 0
     history = []
 
     for epoch in range(1, settings.epochs + 1):
+        started = perf_counter()
+        loader = sequence_loader(train_sequences, train_labels, settings.batch_size, settings.seed + epoch)
         model.train()
         total_loss = 0.0
-        for inputs, labels in loader:
+        for inputs, lengths, labels in loader:
             inputs, labels = inputs.to(device), labels.to(device)
             optimizer.zero_grad()  # Azzera i gradienti del batch precedente.
-            probabilities = model(inputs)
+            probabilities = model(inputs, lengths)
             loss = criterion(probabilities, labels)
             loss.backward()  # Propaga l'errore attraverso la rete e gli istanti.
             nn.utils.clip_grad_norm_(model.parameters(), settings.gradient_clip)
@@ -122,9 +154,10 @@ def train_lstm(train_sequences, train_labels, validation_sequences, validation_l
         validation_loss = criterion(torch.tensor(validation_probabilities),
                                     torch.tensor(validation_labels, dtype=torch.float32)).item()
         validation_f1 = f1_score(validation_labels, validation_probabilities >= 0.5, zero_division=0)
-        train_loss = total_loss / len(dataset)
+        train_loss = total_loss / len(train_sequences)
         history.append({"epoch": epoch, "train_loss": train_loss,
-                        "validation_loss": validation_loss, "validation_f1": validation_f1})
+                        "validation_loss": validation_loss, "validation_f1": validation_f1,
+                        "seconds": perf_counter() - started})
         # Prima F1 dei task, poi loss per risolvere eventuali parita'.
         current_key = (validation_f1, -validation_loss)
         if current_key > best_key:
@@ -134,7 +167,8 @@ def train_lstm(train_sequences, train_labels, validation_sequences, validation_l
             best_state = copy.deepcopy(model.state_dict())
         if epoch == 1 or epoch == settings.epochs or epoch % max(1, settings.progress_interval) == 0:
             print(f"Epoca {epoch:02d}/{settings.epochs} | loss training: {train_loss:.4f} | "
-                  f"loss validation: {validation_loss:.4f} | F1 validation: {validation_f1:.4f}", flush=True)
+                  f"loss validation: {validation_loss:.4f} | F1 validation: {validation_f1:.4f} | "
+                  f"secondi: {perf_counter() - started:.1f}", flush=True)
 
     # La rete restituita corrisponde all'epoca scelta, che puo' essere diversa dall'ultima.
     model.load_state_dict(best_state)

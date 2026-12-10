@@ -1,301 +1,146 @@
-# ✍️ Handwriting Classification — SVM e LSTM
+# Classificazione di handwriting con SVM e LSTM
 
-Classificazione di serie temporali di scrittura mediante due approcci: una **Support Vector Machine (SVM)** su feature estratte dai task e una rete **Long Short-Term Memory (LSTM)** sulle sequenze temporali.
+Progetto di Machine Learning di Calogero Lumia. Ogni CSV è un task distinto:
+SVM e LSTM producono una predizione per task e il voto di maggioranza produce
+una classificazione per soggetto. La LSTM usa tutti i campioni validi della sequenza.
 
-Entrambi i modelli producono una predizione per registrazione. Le predizioni vengono poi aggregate con un **voto di maggioranza** per ottenere la classificazione del soggetto.
+## Dataset
 
-| | |
-|---|---|
-| **Progetto** | Classificazione di serie temporali di handwriting: confronto tra SVM e LSTM |
-| **Autore** | Calogero Lumia |
-| **Corso** | Machine Learning |
-| **Tecnologie** | Python, scikit-learn, PyTorch |
+Il dataset contiene 29 soggetti, 594 CSV e 505 task utilizzabili (89 CSV vuoti),
+per 2.022.916 campioni. Le classi utilizzate sono 0 (Non autismo) e 1 (Autismo).
+La regola di codifica delle anagrafiche è descritta nella guida del progetto.
+ID, diagnosi e provenienza delle label non sono feature di ingresso.
 
----
+## Preparazione dei dati
 
-## 📌 Indice
+Il lettore seleziona i cinque campi iniziali dei CSV, evitando il disallineamento
+causato dalle virgole decimali nei campi display successivi. I timestamp servono
+all'ordinamento; l'asse temporale usa 5 ms tra campioni, come indicato nella consegna.
+Valori numerici mancanti vengono interpolati soltanto all'interno del task.
+Task con meno di tre campioni validi o un intero canale mancante vengono esclusi.
+`Phase` distingue contatto e stroke. Nel dataset verificato non sono necessarie
+interpolazioni o eliminazioni di timestamp; i controlli restano disponibili.
 
-- [Introduzione](#introduzione)
-- [Dataset e preprocessing](#dataset-e-preprocessing)
-- [Requisiti](#requisiti)
-- [Struttura del codice](#struttura-del-codice)
-- [Utilizzo](#utilizzo)
-- [Confronto tra i modelli](#confronto-tra-i-modelli)
-- [Valutazione e risultati](#valutazione-e-risultati)
-- [File generati](#file-generati)
+## Modelli
 
----
+La SVM usa 22 feature su tutti i campioni puliti:
 
-<a id="introduzione"></a>
-## 🧠 Introduzione
-
-L'obiettivo è confrontare due rappresentazioni degli stessi dati di handwriting nella classificazione binaria **Autismo / Non autismo**, secondo la codifica delle etichette descritta nella sezione seguente.
-
-La SVM utilizza caratteristiche numeriche che riassumono posizione, pressione e movimento della penna. La LSTM elabora invece la successione temporale dei campioni e apprende una rappresentazione della registrazione durante l'addestramento.
-
-L'unità di classificazione iniziale è il **task**, corrispondente a un intero file CSV. Le righe del CSV sono campioni della stessa sequenza, non esempi indipendenti. Ogni task eredita l'etichetta del soggetto; i task non vengono suddivisi in finestre né concatenati tra loro.
-
----
-
-<a id="dataset-e-preprocessing"></a>
-## 📂 Dataset e preprocessing
-
-### Organizzazione dei dati
-
-La cartella `data/` contiene, per ciascun soggetto, un file `Anagrafica*.txt` e una sottocartella `Csv/` con le registrazioni. Il caricamento è gestito da [data_loader.py](data_loader.py).
-
-Il dataset incluso comprende **29 soggetti** e **594 file CSV**: **505 task utilizzabili** e **89 CSV vuoti**, esclusi dall'elaborazione. Nell'esecuzione salvata non risultano ulteriori task scartati come non validi.
-
-| Classe | Codifica utilizzata | Soggetti |
+| Quantità | Feature | Numero |
 |---|---|---:|
-| **0 — Non autismo** | Indicazione esplicita di assenza oppure campo diagnostico mancante o vuoto | 15 |
-| **1 — Autismo** | Indicazione esplicita di autismo | 14 |
+| X, Y, pressione | Media, deviazione standard, minimo, massimo | 12 |
+| Tempo | Durata nominale | 1 |
+| Velocità | Media e massimo del modulo | 2 |
+| Accelerazione | Media e massimo del modulo | 2 |
+| Stroke | Numero | 1 |
+| Durate degli stroke | Media, deviazione standard, massimo | 3 |
+| Contatto | Frazione di campioni a contatto | 1 |
 
-> **Assunzione sulle etichette:** dei 15 soggetti della classe 0, uno riporta `nessuno` e 14 hanno il campo diagnostico vuoto. L'assegnazione dei campi vuoti alla classe 0 è una convenzione del progetto, non una conferma dell'assenza di autismo.
+Velocità e accelerazione usano soltanto campioni consecutivi dello stesso stroke.
+Statistiche di coordinate e pressione includono anche Hover. Lo scaler è stimato
+sul training. La SVM RBF confronta C in {0.1, 1, 10} e gamma in {scale, 0.01, 0.1}
+usando F1 dei task di validation. A parità vince la prima combinazione.
 
-L'ID serve ad associare i task alla persona e il campo diagnostico determina l'etichetta. **Nessuno dei due viene utilizzato come feature di ingresso.**
+La LSTM riceve sequenze complete con cinque canali: tempo relativo, X, Y, pressione,
+contatto. Le lunghezze originali variano da 127 a 57.366 campioni. Il modello ha
+un solo strato unidirezionale con 32 unità, uno strato lineare e una sigmoide.
+La soglia per la classe 1 è 0,5. Non si trasferisce lo stato tra task.
 
-### Preparazione delle registrazioni
+Le statistiche dei canali sono stimate sui campioni reali di training prima del
+padding; i task più lunghi contribuiscono di più allo scaler. Batch fino a 4 task
+di lunghezza simile riducono gli zeri aggiunti a destra. Per ciascun task si usa
+l'uscita all'ultimo campione reale, non quella dopo il padding. L'ordine dei batch
+di training cambia a ogni epoca; in predizione si ripristina l'ordine dei task.
 
-Il lettore utilizza le prime cinque colonne dei CSV: `Timestamp`, `PointX`, `PointY`, `Phase` e `Pressure`. In [preprocessing.py](preprocessing.py) i campioni vengono ordinati cronologicamente; i timestamp non interpretabili sono eliminati e i valori numerici mancanti vengono ricostruiti mediante interpolazione all'interno dello stesso task. Le pressioni negative sono trattate come valori mancanti. Un task con meno di tre campioni validi o un intero canale numerico mancante viene escluso.
+Il training usa BCELoss, Adam (learning rate 0,001), clipping della norma a 1 e
+40 epoche. Si ripristinano i pesi dell'epoca con F1 di validation massimo;
+a parità si preferisce la loss minore. Non viene eseguito early stopping.
 
-Il tempo relativo è ricostruito con un **intervallo nominale di 0,005 secondi** tra campioni, configurabile tramite `sample_interval`. I timestamp originali servono all'ordinamento, non al calcolo degli intervalli temporali: durata, velocità e accelerazione dipendono quindi da questa assunzione.
+## Protocollo sperimentale
 
-Il campo `Phase` distingue `Hover`, `BeginStroke`, `MoveStroke` ed `EndStroke`. Da questi eventi si ricavano il contatto della penna (`pen_down`) e gli **stroke**, cioè i singoli tratti di scrittura. La stessa serie pulita viene poi rappresentata come vettore di feature per la SVM e come sequenza ricampionata per la LSTM.
+Split stratificato per soggetto, con 20% validation e 20% test. Nessun soggetto
+compare in più partizioni dello stesso esperimento. Con seed 42 si hanno
+17/6/6 soggetti e 291/107/107 task. I due modelli condividono lo stesso split.
+Il test non sceglie parametri o epoca; non si riaddestra su training e validation uniti.
 
----
+Il voting conta le classi predette, assegnando 0 nei pareggi. Le metriche sono
+accuracy, precision, recall e F1, con classe positiva 1 e denominatori nulli
+gestiti con zero. Le matrici hanno righe reali e colonne predette nell'ordine [0,1].
 
-<a id="requisiti"></a>
-## 📦 Requisiti
+`repeated_evaluation.py` ripete l'esperimento sui seed prestabiliti 42, 43 e 44,
+riaddestrando entrambi i modelli e rifacendo la selezione su ogni validation.
+Riporta tutti i risultati, media e deviazione standard campionaria tra split.
+Non è k-fold, le ripetizioni condividono soggetti e non sono indipendenti.
+La deviazione standard non è un intervallo di confidenza; non si sceglie il seed migliore.
+I task della stessa persona sono correlati; sei soggetti di test limitano le conclusioni.
 
-Il progetto utilizza Python e le dipendenze indicate in [requirements.txt](requirements.txt):
+## Esecuzione
 
-| Libreria | Utilizzo |
-|---|---|
-| `numpy` | Calcolo numerico, feature e sequenze |
-| `pandas` | Gestione delle tabelle e dei risultati |
-| `scikit-learn` | SVM, standardizzazione, suddivisione e metriche |
-| `torch` | Rete LSTM e addestramento |
-| `matplotlib` | Matrici di confusione |
-
-L'ambiente registrato nel [riepilogo incluso](results/summary.txt) è **Python 3.12.14 su Linux, con esecuzione su CPU**. Anche la configurazione predefinita del codice utilizza la CPU e non richiede una GPU.
-
----
-
-<a id="struttura-del-codice"></a>
-## 📁 Struttura del codice
-
-Principali file e cartelle:
-
-```text
-Progetto_SVM_LSTM_Handwriting/
-│
-├── data/                       # Anagrafiche e registrazioni CSV
-├── results/                    # Tabelle, riepilogo e matrici di confusione
-│
-├── main.py                     # Esecuzione dell'intera pipeline
-├── config.py                   # Parametri dell'esperimento
-├── data_loader.py              # Lettura dei dati e assegnazione delle etichette
-├── preprocessing.py            # Pulizia, split per soggetto e sequenze LSTM
-├── feature_engineering.py      # Estrazione delle 22 feature per task
-├── models.py                   # SVM, LSTM e selezione dei modelli
-├── evaluation.py               # Voting, metriche e salvataggio delle tabelle
-├── plots.py                    # Generazione delle matrici di confusione
-├── test_project.py             # Controlli automatici sul codice
-│
-├── requirements.txt            # Dipendenze Python
-└── README.md                   # Descrizione e istruzioni del progetto
-```
-
----
-
-<a id="utilizzo"></a>
-## ⚙️ Utilizzo
-
-### Installazione e avvio — Windows PowerShell
-
-Aprire il terminale nella cartella che contiene `main.py`. Alla prima installazione, creare l'ambiente virtuale e installare le dipendenze:
+Da PowerShell nella cartella del progetto:
 
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
-```
-
-Per eseguire il progetto:
-
-```powershell
 .\.venv\Scripts\python.exe main.py
 ```
 
-Con l'ambiente virtuale già attivo è sufficiente:
-
-```bash
-python main.py
-```
-
-L'avvio esegue caricamento, preprocessing, suddivisione dei soggetti, addestramento dei due modelli, valutazione sul test e salvataggio dei risultati. Non occorrono script di preparazione separati.
-
-### Configurazione
-
-I parametri si modificano nella classe `Settings` di [config.py](config.py), prima dell'avvio. Comprendono il seme casuale (`seed=42`), le quote di validation e test, la griglia SVM, la lunghezza delle sequenze e i parametri di addestramento della LSTM.
-
-Per esempio, `epochs=40` indica le epoche da eseguire e `progress_interval=10` la frequenza di stampa durante il training, oltre alla prima e all'ultima epoca. Lo storico completo viene comunque salvato in `results/lstm_history.csv`.
-
-### Controlli automatici facoltativi
+Per i tre hold-out e per i test:
 
 ```powershell
-.\.venv\Scripts\python.exe -m unittest test_project.py
+.\.venv\Scripts\python.exe repeated_evaluation.py
+.\.venv\Scripts\python.exe -m unittest test_project.py -v
 ```
 
-I nove test verificano lettura dei CSV, codifica delle etichette, preprocessing, feature, separazione dei soggetti, standardizzazione, voting, uscita della LSTM e coerenza delle tabelle dei risultati. Sono separati dall'esecuzione ordinaria di `main.py`.
+I parametri sono in `config.py`. Il dispositivo predefinito è CPU con due thread.
+Le librerie e le versioni effettive vengono registrate nel riepilogo di ogni esecuzione.
 
----
+## Risultati e file
 
-<a id="confronto-tra-i-modelli"></a>
-## 🔄 Confronto tra i modelli
+I risultati correnti si trovano in `results/full_sequences/seed_42/`, e nelle cartelle
+`seed_43/` e `seed_44/` quando si eseguono le ripetizioni. I file direttamente nella
+vecchia cartella `results/` appartengono al protocollo precedente a 256 punti.
+Una nuova esecuzione dello stesso seed sovrascrive i relativi risultati.
 
-### Approccio 1 — SVM su feature estratte
-
-[feature_engineering.py](feature_engineering.py) rappresenta ogni task con **22 feature**, calcolate sulla serie pulita prima del ricampionamento:
-
-| Quantità | Caratteristiche | Numero |
-|---|---|---:|
-| X, Y e pressione | Media, deviazione standard, minimo e massimo per canale | 12 |
-| Tempo | Durata nominale del task | 1 |
-| Velocità | Media e massimo del modulo | 2 |
-| Accelerazione | Media e massimo del modulo | 2 |
-| Stroke | Numero dei tratti | 1 |
-| Durata degli stroke | Media, deviazione standard e massimo | 3 |
-| Contatto | Frazione di campioni con penna a contatto | 1 |
-| **Totale** | | **22** |
-
-Le statistiche di posizione e pressione considerano l'intero task, inclusi i campioni `Hover`. Velocità e accelerazione utilizzano invece solo campioni consecutivi dello stesso stroke, escludendo i salti tra tratti diversi. Coordinate e pressione restano nelle unità del dispositivo.
-
-La pipeline in [models.py](models.py) applica `StandardScaler` e una **SVM con kernel RBF**, che permette una frontiera di decisione non lineare. La standardizzazione viene stimata soltanto sul training e riutilizzata su validation e test.
-
-La selezione confronta **nove combinazioni** di iperparametri:
-
-```text
-C     = [0.1, 1.0, 10.0]
-gamma = ["scale", 0.01, 0.1]
-```
-
-`C` controlla la penalizzazione degli errori; `gamma` regola la similarità del kernel. Viene mantenuta la configurazione con il maggiore **F1 dei task di validation**; in caso di parità, la prima incontrata nella griglia. Il confronto avviene sul validation set fisso, non tramite cross-validation.
-
-### Approccio 2 — LSTM sulle sequenze temporali
-
-Ogni registrazione viene ricampionata in **256 istanti** distribuiti dall'inizio alla fine del task. Non vengono mantenuti soltanto i primi 256 campioni: viene rappresentata l'intera estensione temporale del CSV.
-
-I cinque canali sono `time_seconds`, `x`, `y`, `pressure` e `pen_down`. X, Y e pressione sono interpolati linearmente; il contatto utilizza il campione più vicino e rimane binario prima della standardizzazione. Lo scaler dei canali viene stimato esclusivamente sui task di training.
-
-L'architettura definita in [models.py](models.py) è:
-
-```text
-Sequenza (256, 5) -> LSTM (32 unità) -> Strato lineare (32 -> 1) -> Sigmoide
-```
-
-La rete utilizza un unico strato LSTM unidirezionale. L'ultimo stato nascosto produce una probabilità per task: valori **maggiori o uguali a 0,5** vengono assegnati alla classe 1. Lo stato ricorrente riparte da zero per ogni sequenza e non viene trasferito tra CSV.
-
-| Parametro di training | Valore predefinito |
+| File per seed | Contenuto |
 |---|---|
-| Funzione di perdita | Binary cross-entropy (`BCELoss`) |
-| Ottimizzatore | Adam |
-| Learning rate | `0.001` |
-| Batch size | `16` task |
-| Epoche | `40` |
-| Limite alla norma del gradiente | `1.0` |
+| summary.txt | Assunzioni, configurazione, ambiente, selezione e metriche |
+| metrics.csv | Metriche dei due modelli per task e soggetto |
+| task_predictions.csv | Decisioni per task e provenienza della label |
+| subject_predictions.csv | Voti, pareggi, decisioni e provenienza della label |
+| subject_split.csv | Split per soggetto, ID originale, task e origine della label |
+| subject_labels.csv | Inventario delle etichette e relativa origine |
+| data_audit.csv | Controlli e stato di ogni CSV |
+| lstm_history.csv | Loss, F1 di validation e durata delle epoche |
+| confusion_matrices.png | Quattro matrici di confusione |
+| training_curves.png | Curve di training/validation con epoca selezionata |
 
-Vengono eseguite tutte le epoche configurate, conservando i pesi dell'epoca con il maggiore **F1 dei task di validation**. A parità di F1 viene preferita la loss di validation più bassa. Prima del test vengono ripristinati questi pesi: non è previsto un arresto anticipato del training.
+`results/full_sequences/repeated_metrics.csv` conserva le singole esecuzioni;
+`repeated_summary.csv` contiene media e deviazione standard. Consultare questi file
+e `summary.txt` per i valori correnti, senza affidarsi a percentuali di vecchie esecuzioni.
+I modelli e gli scaler non vengono salvati su disco.
 
-### Riepilogo
+## Codice e preparazione dell'esame
 
-| Caratteristica | SVM | LSTM |
-|---|---|---|
-| Ingresso per task | Vettore di 22 feature | Sequenza di 256 istanti e 5 canali |
-| Rappresentazione | Statistiche e caratteristiche del movimento definite esplicitamente | Rappresentazione appresa dalla successione temporale |
-| Modello | SVM con kernel RBF | LSTM, strato lineare e sigmoide |
-| Selezione su validation | Combinazione di `C` e `gamma` | Pesi dell'epoca migliore |
-| Libreria | scikit-learn | PyTorch |
-
----
-
-<a id="valutazione-e-risultati"></a>
-## 📊 Valutazione e risultati
-
-### Suddivisione per soggetto
-
-La divisione è stratificata rispetto alla classe ed effettuata **sui soggetti, non sui singoli task**. Tutte le registrazioni di una persona rimangono nello stesso insieme, evitando che lo stesso soggetto compaia sia nel training sia nel test.
-
-Con `seed=42` e quote del 20% per validation e test, la suddivisione inclusa è:
-
-| Insieme | Soggetti | Classe 0 | Classe 1 | Task |
-|---|---:|---:|---:|---:|
-| Training | 17 | 9 | 8 | 291 |
-| Validation | 6 | 3 | 3 | 107 |
-| Test | 6 | 3 | 3 | 107 |
-| **Totale** | **29** | **15** | **14** | **505** |
-
-I due modelli utilizzano gli stessi task e gli stessi gruppi di soggetti. Il training serve all'addestramento, la validation alla selezione dei modelli e il test al confronto finale. Non viene effettuato un successivo riaddestramento su training e validation uniti: il protocollo è un **singolo hold-out**.
-
-### Dal task al soggetto
-
-Le predizioni dei task di ciascuna persona vengono aggregate con **majority voting**: vince la classe con più voti. Ogni task ha lo stesso peso; non si effettua una media delle probabilità. In caso di parità viene assegnata la **classe 0**, secondo `tie_class=0`, senza utilizzare l'etichetta di riferimento.
-
-Per esempio, le decisioni `[1, 1, 0]` producono una classificazione del soggetto pari a `1`. La regola viene applicata separatamente alle predizioni SVM e LSTM in [evaluation.py](evaluation.py).
-
-### Metriche
-
-La valutazione viene effettuata sia sui task sia sui soggetti. **La classe positiva è sempre la classe 1.**
-
-| Metrica | Significato |
+| File | Responsabilità |
 |---|---|
-| **Accuracy** | Frazione delle classificazioni corrette sul totale |
-| **Precision** | Tra gli esempi predetti come classe 1, frazione con etichetta 1 |
-| **Recall** | Tra gli esempi con etichetta 1, frazione riconosciuta come classe 1 |
-| **F1** | Media armonica di precision e recall |
+| data_loader.py | Lettura e provenienza delle etichette |
+| preprocessing.py | Pulizia, sequenze complete, scaler e split |
+| feature_engineering.py | 22 feature aggregate |
+| models.py | SVM, padding, LSTM e selezione |
+| evaluation.py | Voting, metriche e salvataggio |
+| plots.py | Matrici e curve per epoca |
+| main.py | Un esperimento completo |
+| repeated_evaluation.py | Tre esperimenti e aggregazione |
+| test_project.py | Test di dati, split, scaler, padding, gradienti e ordine |
 
-Le matrici di confusione riportano le classi di riferimento sulle righe e quelle predette sulle colonne, nell'ordine `[0, 1]`. I conteggi TN, FP, FN e TP sono conservati anche in `metrics.csv`. Le metriche con denominatore nullo vengono riportate come zero.
+`GUIDA_PROGETTO.md` descrive formule e collegamenti alle lezioni;
+`DOMANDE_ESAME.pdf` contiene le domande per l'orale. Il padding è trattato in
+`11_PyTorch.pdf`, pp. 45–47; gli hold-out ripetuti in `19_Valutazione.pdf`, pp. 39–48.
+SVM, LSTM, Adam, BCELoss e gradient clipping sono presenti nel materiale del corso.
 
-### Risultati dell'esecuzione inclusa
+## Presentazione e discussione
 
-I valori seguenti provengono da [results/metrics.csv](results/metrics.csv) e si riferiscono all'esecuzione del **15 settembre 2026, ore 09:03:35 UTC**, descritta in [results/summary.txt](results/summary.txt).
-
-La SVM selezionata utilizza **`C=10.0` e `gamma="scale"`**, con F1 di validation pari a **0,7723**. Per la LSTM è stata selezionata l'**epoca 40**, con F1 di validation **0,6286** e loss di validation **0,7133**.
-
-| Modello | Livello | Corretti / totale | Accuracy | Precision | Recall | F1 |
-|---|---|---:|---:|---:|---:|---:|
-| SVM | Task | 78 / 107 | 72,90% | 81,58% | 58,49% | 68,13% |
-| LSTM | Task | 74 / 107 | 69,16% | 66,67% | 75,47% | 70,80% |
-| SVM | Soggetti | 4 / 6 | 66,67% | 100,00% | 33,33% | 50,00% |
-| LSTM | Soggetti | 6 / 6 | 100,00% | 100,00% | 100,00% | 100,00% |
-
-In questa esecuzione la SVM ottiene accuracy e precision maggiori sui task, mentre la LSTM raggiunge recall e F1 maggiori. Dopo il voting, la LSTM classifica correttamente tutti e sei i soggetti del test, mentre la SVM ne classifica correttamente quattro. L'aggregazione spiega perché una maggiore accuracy sui task non comporti necessariamente una maggiore accuracy sui soggetti.
-
-![Matrici di confusione di SVM e LSTM sui task e sui soggetti del test](results/confusion_matrices.png)
-
-> La tabella nel README è un riferimento statico all'esecuzione indicata. Una nuova esecuzione aggiorna i file in `results/`, incluso il grafico, ma non questa tabella. Per i nuovi valori consultare `summary.txt` e `metrics.csv`. Versioni delle librerie o piattaforme diverse possono produrre differenze numeriche anche con lo stesso seme.
-
-### Limiti del confronto
-
-Il test contiene soltanto **sei soggetti**: una diversa classificazione modifica l'accuracy per soggetto di circa **16,7 punti percentuali**. Inoltre, i task della stessa persona non sono osservazioni indipendenti e chi ha più registrazioni pesa maggiormente nelle metriche per task. Il risultato del 100% della LSTM riguarda quindi questo specifico hold-out, non dimostra una superiorità generale del modello.
-
-Restano rilevanti l'assegnazione dei 14 campi diagnostici vuoti alla classe 0, l'uso del tempo nominale e la possibile perdita di dettagli nel ricampionamento a 256 istanti. I risultati descrivono un esperimento sul dataset disponibile e **non costituiscono una validazione diagnostica**.
-
----
-
-<a id="file-generati"></a>
-## 💾 File generati
-
-Al termine dell'esecuzione vengono creati o aggiornati **sette file** direttamente nella cartella `results/`:
-
-| File | Contenuto |
-|---|---|
-| [summary.txt](results/summary.txt) | Riepilogo del dataset, suddivisione, modelli selezionati, metriche, parametri e ambiente |
-| [metrics.csv](results/metrics.csv) | Confronto dei due modelli per task e per soggetto, con metriche e conteggi delle matrici |
-| [task_predictions.csv](results/task_predictions.csv) | Etichetta e predizioni SVM/LSTM per ogni task del test |
-| [subject_predictions.csv](results/subject_predictions.csv) | Voti, eventuali pareggi e classificazioni finali dei soggetti del test |
-| [subject_split.csv](results/subject_split.csv) | Assegnazione dei soggetti a training, validation e test, con ID e numero di task |
-| [lstm_history.csv](results/lstm_history.csv) | Loss di training, loss di validation e F1 di validation per ogni epoca |
-| [confusion_matrices.png](results/confusion_matrices.png) | Le quattro matrici di confusione in un'unica immagine |
-
-**Ogni esecuzione completata sovrascrive gli stessi sette file.** Per conservare un esperimento precedente, copiare o rinominare `results/` prima del nuovo avvio. Il programma non crea sottocartelle `run_*` e non salva su disco i modelli addestrati o gli scaler, che rimangono in memoria durante il confronto.
+La cartella `presentazione/` contiene [10 slide in PDF](presentazione/PRESENTAZIONE.pdf)
+e una [traccia orale](presentazione/TRACCIA_ORALE.pdf) per un'esposizione di 10–12 minuti,
+con tempi indicativi, un esempio reale di voting e risposte alle domande sui risultati.
+I sorgenti LaTeX sono modificabili. `presentazione/LEGGIMI.txt` descrive come
+rigenerare i PDF e le tabelle a partire dai risultati correnti.

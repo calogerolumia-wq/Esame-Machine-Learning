@@ -71,10 +71,10 @@ def evaluate_models(metadata, svm_predictions, lstm_predictions, tie_class=0):
 
 
 def save_results(output_dir, task_results, subject_results, metrics, subject_split, history, summary):
-    """Scrive sei file di testo/CSV; plots.py aggiunge il settimo file PNG.
+    """Scrive metriche, predizioni, split, storico e riepilogo nella cartella del seed.
 
-    La cartella e i nomi sono fissi. Ogni esecuzione completata aggiorna questi
-    file; non genera un'altra cartella run_... e non cancella altri file.
+    main.py aggiunge provenienza delle etichette, audit e i due grafici.
+    Una nuova esecuzione dello stesso seed aggiorna gli stessi file.
     """
     output_dir = Path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -90,7 +90,8 @@ def save_results(output_dir, task_results, subject_results, metrics, subject_spl
              f"Dataset: {summary['subject_count']} soggetti, {summary['task_count']} task utilizzati.",
              f"CSV disponibili: {summary['csv_count']}; vuoti: {summary['empty_csv']}; non validi: {summary['invalid_csv']}.",
              "Le classi sono indicate con 0 e 1. Il significato e' descritto nel README.",
-             f"Diagnosi mancanti o vuote assegnate alla classe 0: {summary['default_class_0_subjects']} soggetti.",
+             f"Sequenze complete: {summary['sequence_samples']} campioni; lunghezze {summary['sequence_min']}-{summary['sequence_max']}.",
+             "Padding a destra per batch; classificazione all'ultimo campione reale. Nessun ricampionamento.",
              "", "SUDDIVISIONE DEI DATI"]
     for name in ["train", "validation", "test"]:
         part = subject_split[subject_split["split"].eq(name)]
@@ -120,6 +121,9 @@ def save_results(output_dir, task_results, subject_results, metrics, subject_spl
               "subject_split.csv: ID e gruppo di appartenenza di ogni soggetto.",
               "lstm_history.csv: loss di training, loss e F1 di validation per tutte le epoche.",
               "confusion_matrices.png: quattro matrici con riferimento sulle righe e predizione sulle colonne.",
+              "training_curves.png: loss e F1 di validation per epoca, con epoca selezionata.",
+              "subject_labels.csv: inventario delle etichette e relativa origine.",
+              "data_audit.csv: controlli e motivo di inclusione/esclusione per ogni CSV.",
               "", "PARAMETRI DELL'ESECUZIONE"]
     lines.extend(f"{name} = {value}" for name, value in summary["settings"].items())
     lines += ["", "CONFIGURAZIONI SVM PROVATE SU VALIDATION"]

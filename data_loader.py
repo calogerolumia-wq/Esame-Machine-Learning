@@ -21,7 +21,7 @@ def read_subject_info(path):
     return fields.get("id", ""), fields.get("malattie diagnosticate")
 
 
-def diagnosis_to_label(diagnosis):
+def diagnosis_to_label(diagnosis, missing_policy="assume_class_0"):
     """Applica la codifica binaria; un campo assente o vuoto riceve classe 0.
 
     Restituisce la label e la sua origine per il riepilogo interno dei dati.
@@ -29,9 +29,13 @@ def diagnosis_to_label(diagnosis):
     """
     # Normalizza maiuscole e spazi. None, stringa vuota e soli spazi
     # vengono trattati nello stesso modo, secondo la regola del progetto.
+    if missing_policy not in {"assume_class_0", "error"}:
+        raise ValueError("Politica per diagnosi mancanti non riconosciuta.")
     value = " ".join((diagnosis or "").casefold().split())
     if value == "":
-        return 0, "default_class_0"
+        if missing_policy == "error":
+            raise ValueError("Diagnosi mancante: la classe deve essere verificata con chi ha raccolto i dati.")
+        return 0, "assumed_class_0"
     if value in {"autismo", "autistico", "autistica", "asd", "disturbo dello spettro autistico"}:
         return 1, "explicit_class_1"
     if value in {"nessuno", "nessuna", "non autismo", "non autistico", "non autistica"}:
@@ -96,7 +100,7 @@ def load_dataset(data_dir, settings):
         if not source_id or source_id in seen_ids:
             raise ValueError("ID assente o ripetuto: verificare le cartelle dei soggetti.")
         seen_ids.add(source_id)
-        label, label_source = diagnosis_to_label(diagnosis)
+        label, label_source = diagnosis_to_label(diagnosis, settings.missing_diagnosis_policy)
 
         csv_dirs = [p for p in info_path.parent.iterdir() if p.is_dir() and p.name.casefold() == "csv"]
         if len(csv_dirs) != 1:

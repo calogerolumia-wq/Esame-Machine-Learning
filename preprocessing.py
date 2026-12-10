@@ -1,4 +1,4 @@
-"""Pulizia di ciascuna serie, ricampionamento e divisione per soggetto."""
+"""Pulizia, sequenze complete e divisione per soggetto."""
 
 import numpy as np
 import pandas as pd
@@ -60,41 +60,25 @@ def clean_task(frame, sample_interval):
     return series, info
 
 
-def resample_sequence(series, sequence_length):
-    """Restituisce un array (sequence_length, 5) che rappresenta l'intero task.
-
-    I canali sono tempo relativo, X, Y, pressione e contatto. Inizio e fine
-    rimangono inclusi; le serie lunghe vengono compresse, non tagliate all'inizio.
-    """
-    if sequence_length < 3:
-        raise ValueError("sequence_length deve essere almeno 3.")
-    source_time = series["time_seconds"].to_numpy()
-    # La griglia dipende solo dalla durata di questo task, non dagli altri soggetti.
-    target_time = np.linspace(source_time[0], source_time[-1], sequence_length)
-    values = [target_time]
-    for column in ["x", "y", "pressure"]:
-        values.append(np.interp(target_time, source_time, series[column]))
-    # Il contatto resta binario: si prende il campione temporalmente piu' vicino.
-    nearest = np.rint(target_time / (source_time[1] - source_time[0])).astype(int)
-    nearest = np.clip(nearest, 0, len(series) - 1)
-    values.append(series["pen_down"].to_numpy()[nearest])
-    return np.column_stack(values).astype(np.float32)
+def full_sequence(series):
+    """Mantiene tutti i campioni puliti, nello stesso ordine, e i cinque canali."""
+    return series[SEQUENCE_CHANNELS].to_numpy(dtype=np.float32, copy=True)
 
 
 def standardize_sequences(train_sequences, validation_sequences, test_sequences):
     """Standardizza ogni canale con media e deviazione standard del training.
 
-    Riceve tre tensori (task, istanti, canali) e restituisce gli stessi tre
-    tensori trasformati, insieme allo scaler utilizzato.
+    Riceve liste di array (istanti, canali) di lunghezza variabile.
+    Il padding avviene dopo: non partecipa alle statistiche. Ogni campione reale
+    di training pesa ugualmente, quindi i task lunghi contribuiscono di piu'.
     """
-    channel_count = train_sequences.shape[-1]
     scaler = StandardScaler()
-    scaler.fit(train_sequences.reshape(-1, channel_count))
+    for sequence in train_sequences:
+        scaler.partial_fit(sequence)
 
     def transform(sequences):
         """Applica le statistiche gia' stimate e ripristina la forma originale."""
-        # Il reshape serve solo allo scaler; ogni task conserva il proprio asse.
-        return scaler.transform(sequences.reshape(-1, channel_count)).reshape(sequences.shape).astype(np.float32)
+        return [scaler.transform(sequence).astype(np.float32) for sequence in sequences]
 
     return transform(train_sequences), transform(validation_sequences), transform(test_sequences), scaler
 

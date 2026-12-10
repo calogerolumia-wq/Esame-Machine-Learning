@@ -16,18 +16,21 @@ from config import Settings
 from data_loader import diagnosis_to_label, read_task_csv
 from evaluation import evaluate_models, majority_vote
 from feature_engineering import extract_features
-from models import LSTMClassifier
-from preprocessing import clean_task, resample_sequence, split_subjects, standardize_sequences
+from models import LSTMClassifier, pad_batch, predict_lstm
+from preprocessing import clean_task, full_sequence, split_subjects, standardize_sequences
 
 
 class ProjectTests(unittest.TestCase):
     """Ogni controllo costruisce un piccolo caso con risultato noto."""
-    def test_missing_and_blank_diagnoses_are_non_autism(self):
+    def test_missing_diagnoses_are_assumptions_not_explicit_labels(self):
         """Controlla che tutti i modi di rappresentare un campo vuoto diano 0."""
         self.assertEqual(diagnosis_to_label("autismo")[0], 1)
         self.assertEqual(diagnosis_to_label("nessuno")[0], 0)
         for value in [None, "", " ", "\t\n"]:
-            self.assertEqual(diagnosis_to_label(value), (0, "default_class_0"))
+            self.assertEqual(diagnosis_to_label(value), (0, "assumed_class_0"))
+            with self.assertRaises(ValueError):
+                diagnosis_to_label(value, "error")
+        self.assertEqual(diagnosis_to_label("nessuno", "error"), (0, "explicit_class_0"))
         with self.assertRaises(ValueError):
             diagnosis_to_label("sospetto autismo")
         self.assertEqual(diagnosis_to_label("non autistico")[0], 0)
@@ -54,8 +57,9 @@ class ProjectTests(unittest.TestCase):
         np.testing.assert_allclose(series["x"], [0, 5, 10])
         np.testing.assert_allclose(series["time_seconds"], [0, 0.005, 0.010])
         self.assertTrue(info["reordered"])
-        sequence = resample_sequence(series, 8)
-        self.assertEqual(sequence.shape, (8, 5))
+        sequence = full_sequence(series)
+        self.assertEqual(sequence.shape, (3, 5))
+        np.testing.assert_allclose(sequence[:, 1], [0, 5, 10])
         np.testing.assert_allclose(sequence[[0, -1], 1], [0, 10])
 
     def test_motion_does_not_include_jump_between_strokes(self):
@@ -88,8 +92,40 @@ class ProjectTests(unittest.TestCase):
         test = np.full((1, 2, 1), -100.0, dtype=np.float32)
         scaled_train, _, _, scaler = standardize_sequences(train, validation, test)
         self.assertAlmostEqual(scaler.mean_[0], 3.0)
-        self.assertAlmostEqual(float(scaled_train.mean()), 0.0)
-        self.assertEqual(scaled_train.shape, train.shape)
+        self.assertAlmostEqual(float(np.concatenate(scaled_train).mean()), 0.0)
+        self.assertEqual(np.asarray(scaled_train).shape, train.shape)
+
+    def test_scaler_uses_real_samples_of_variable_length_sequences(self):
+        train = [np.array([[0.], [2.]], dtype=np.float32), np.array([[4.]], dtype=np.float32)]
+        scaled, _, _, scaler = standardize_sequences(train, [train[0] + 100], [train[1] - 100])
+        self.assertEqual(scaler.n_samples_seen_, 3)
+        self.assertAlmostEqual(scaler.mean_[0], 2.)
+        self.assertEqual([len(s) for s in scaled], [2, 1])
+
+    def test_padding_does_not_change_predictions_or_gradients(self):
+        torch.manual_seed(42)
+        model = LSTMClassifier(5, 8)
+        short, long = np.random.default_rng(42).normal(size=(2, 12, 5)).astype(np.float32)
+        short = short[:3]
+        padded, lengths, _ = pad_batch([(short, 0), (long, 1)])
+        padded.requires_grad_()
+        batched = model(padded, lengths)
+        single = model(torch.from_numpy(short[None]))
+        torch.testing.assert_close(batched[0], single[0], rtol=1e-5, atol=1e-6)
+        batched[0].backward()
+        self.assertEqual(float(padded.grad[0, 3:].abs().sum()), 0.)
+        # Cambiare gli istanti artificiali non deve cambiare la decisione reale.
+        changed = padded.detach().clone()
+        changed[0, 3:] = 1000
+        torch.testing.assert_close(model(changed, lengths)[0], single[0])
+
+    def test_prediction_restores_order_after_grouping_by_length(self):
+        rng = np.random.default_rng(9)
+        sequences = [rng.normal(size=(n, 5)).astype(np.float32) for n in [9, 2, 15, 4, 1]]
+        model = LSTMClassifier(5, 8)
+        together = predict_lstm(model, sequences, 2, "cpu")
+        separate = [predict_lstm(model, [s], 1, "cpu")[0] for s in sequences]
+        np.testing.assert_allclose(together, separate, rtol=1e-5, atol=1e-6)
 
     def test_majority_vote_and_fixed_tie_rule(self):
         """Distingue una maggioranza effettiva da un pareggio risolto con classe 0."""

@@ -28,3 +28,19 @@ def plot_confusion_matrices(metrics, output_dir):
     figure.suptitle("Matrici di confusione sul test", fontsize=13)
     figure.savefig(output_dir / "confusion_matrices.png", dpi=160)
     plt.close(figure)  # Libera la figura dopo il salvataggio.
+
+
+def plot_training_history(history, best_epoch, output_dir):
+    """Curve per epoca: la training loss e' la media dei batch durante gli aggiornamenti."""
+    figure, axes = plt.subplots(1, 2, figsize=(10, 4), constrained_layout=True)
+    axes[0].plot(history.epoch, history.train_loss, label="Training (media batch)")
+    axes[0].plot(history.epoch, history.validation_loss, label="Validation")
+    axes[0].set(ylabel="Binary cross-entropy", xlabel="Epoca")
+    axes[1].plot(history.epoch, history.validation_f1, label="F1 validation")
+    axes[1].set(ylabel="F1 dei task", xlabel="Epoca", ylim=(0, 1))
+    for axis in axes:
+        axis.axvline(best_epoch, color="gray", linestyle="--", label="Epoca selezionata")
+        axis.legend()
+        axis.grid(alpha=0.2)
+    figure.savefig(output_dir / "training_curves.png", dpi=160)
+    plt.close(figure)
