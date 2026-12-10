@@ -1,0 +1,12 @@
+ID: 23_3_2025_1_58_45
+Nome: 15
+Cognome: 15
+Sesso: Maschile
+Data di Nascita: 04/01/2016
+Mano Dominante: Destra
+Classe: Istruzione Primaria
+Malattie Diagnosticate: 
+Note: 
+Cartella salvataggio: da_fu_canicatti_23_3_2025_1_58_45
+Cartella sorgente Task Handwriting: C:\Users\hp\Desktop\progetto\handwriting
+Cartella sorgente Task Speech: C:\Users\hp\Desktop\progetto\speech

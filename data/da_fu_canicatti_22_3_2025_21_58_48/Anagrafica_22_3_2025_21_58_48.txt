@@ -1,0 +1,12 @@
+ID: 22_3_2025_21_58_48
+Nome: 09
+Cognome: 09
+Sesso: Maschile
+Data di Nascita: 25/10/2012
+Mano Dominante: Sinistra
+Classe: Istruzione Secondaria
+Malattie Diagnosticate: autismo 
+Note: 
+Cartella salvataggio: da_fu_canicatti_22_3_2025_21_58_48
+Cartella sorgente Task Handwriting: C:\Users\hp\Desktop\progetto\handwriting
+Cartella sorgente Task Speech: C:\Users\hp\Desktop\progetto\speech

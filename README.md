@@ -11,8 +11,9 @@ per 2.022.916 campioni. Le classi utilizzate sono 0 (Non autismo) e 1 (Autismo).
 La codifica assegna 1 alle indicazioni di autismo e 0 alle indicazioni di assenza; per convenzione del progetto, i campi diagnostici vuoti o mancanti ricevono 0.
 ID, diagnosi e provenienza delle label non sono feature di ingresso.
 
-La cartella di lavoro attuale contiene codice e README. Il dataset e i risultati
-non sono inclusi: per eseguire il training occorre aggiungere la cartella `data/`.
+Per eseguire il training la cartella `data/` deve trovarsi accanto a `main.py`.
+La cartella `data/` è destinata a essere inclusa nel repository insieme al codice,
+così da poter eseguire il progetto dopo aver installato le dipendenze.
 
 Il caricamento richiede questa organizzazione, ripetuta per ciascun soggetto:
 
@@ -83,10 +84,14 @@ Il voting conta le classi predette, assegnando 0 nei pareggi. Le metriche sono
 accuracy, precision, recall e F1, con classe positiva 1 e denominatori nulli
 gestiti con zero. Le matrici hanno righe reali e colonne predette nell'ordine [0,1].
 
-Il punto di ingresso incluso, `main.py`, esegue un singolo hold-out con seed 42.
+`main.py` esegue un singolo hold-out con seed 42. `repeated_evaluation.py`
+ripete l'intero confronto sui seed prestabiliti 42, 43 e 44, ristimando scaler
+e modelli da zero e scegliendo i parametri sulla rispettiva validation.
+Riporta tutti i risultati, media e deviazione standard campionaria tra split.
+Gli split condividono soggetti: non sono indipendenti e non costituiscono k-fold.
+La deviazione standard non è un intervallo di confidenza.
 I task della stessa persona sono correlati e il numero ridotto di soggetti di test
-limita le conclusioni. Per riprodurre le tre esecuzioni del pacchetto di consegna
-occorre aggiungere anche lo script `repeated_evaluation.py`, attualmente assente.
+limita le conclusioni.
 
 ## Esecuzione
 
@@ -96,6 +101,12 @@ Da PowerShell nella cartella del progetto:
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 .\.venv\Scripts\python.exe main.py
+```
+
+Per ripetere i tre esperimenti:
+
+```powershell
+.\.venv\Scripts\python.exe repeated_evaluation.py
 ```
 
 Per i test automatici:
@@ -110,21 +121,33 @@ Le librerie e le versioni effettive vengono registrate nel riepilogo di ogni ese
 ## Risultati e file
 
 L'esecuzione di `main.py` crea i risultati in `results/full_sequences/seed_42/`.
-La cartella `results/` non è presente in questa copia del repository.
+La cartella `results/` è esclusa da Git e viene generata localmente dal programma.
 Una nuova esecuzione dello stesso seed sovrascrive i relativi risultati.
+Lo script `repeated_evaluation.py` crea anche le cartelle `seed_43/` e `seed_44/`,
+oltre a `repeated_summary.csv` (media e deviazione standard) direttamente in
+`results/full_sequences/`. Le singole esecuzioni aggregate sono conservate
+in `results/full_sequences/dettagli/repeated_metrics.csv`.
 
-| File per seed | Contenuto |
+In ogni cartella `seed_*` sono visibili quattro file principali:
+
+| File | Contenuto |
 |---|---|
-| summary.txt | Assunzioni, configurazione, ambiente, selezione e metriche |
+| summary.txt | Riepilogo, configurazione, ambiente, selezione e metriche |
 | metrics.csv | Metriche dei due modelli per task e soggetto |
+| confusion_matrices.png | Quattro matrici di confusione |
+| training_curves.png | Curve di training/validation con epoca selezionata |
+
+La sottocartella `dettagli/` contiene le tabelle utili per ricostruire il confronto:
+
+| File in dettagli/ | Contenuto |
+|---|---|
 | task_predictions.csv | Decisioni per task e provenienza della label |
 | subject_predictions.csv | Voti, pareggi, decisioni e provenienza della label |
 | subject_split.csv | Split per soggetto, ID originale, task e origine della label |
-| subject_labels.csv | Inventario delle etichette e relativa origine |
-| data_audit.csv | Controlli e stato di ogni CSV |
 | lstm_history.csv | Loss, F1 di validation e durata delle epoche |
-| confusion_matrices.png | Quattro matrici di confusione |
-| training_curves.png | Curve di training/validation con epoca selezionata |
+
+I conteggi dei dati usati e dei CSV esclusi sono nel riepilogo; non si generano
+inventari aggiuntivi `subject_labels.csv` o `data_audit.csv`.
 
 Le metriche effettive vanno lette nei file generati da un'esecuzione completata.
 Questo README non riporta risultati di versioni precedenti del modello.
@@ -141,9 +164,10 @@ I modelli e gli scaler non vengono salvati su disco.
 | evaluation.py | Voting, metriche e salvataggio |
 | plots.py | Matrici e curve per epoca |
 | main.py | Un esperimento completo |
+| repeated_evaluation.py | Tre esperimenti e riepilogo delle metriche |
 | test_project.py | Test di dati, split, scaler, padding, gradienti e ordine |
 
 Il pacchetto di consegna preparato in precedenza comprende anche guida, domande
-d'esame, presentazione, script per gli hold-out ripetuti e risultati.
+d'esame, presentazione e risultati.
 Questi materiali non sono presenti nella cartella di lavoro attuale: vanno aggiunti
 se si vuole pubblicare su GitHub l'intero contenuto della consegna.

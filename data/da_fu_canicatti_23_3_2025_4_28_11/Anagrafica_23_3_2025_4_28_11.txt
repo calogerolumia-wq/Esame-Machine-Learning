@@ -1,0 +1,12 @@
+ID: 23_3_2025_4_28_11
+Nome: 25
+Cognome: 25
+Sesso: Femminile
+Data di Nascita: 17/02/2015
+Mano Dominante: Destra
+Classe: Istruzione Primaria
+Malattie Diagnosticate: 
+Note: 
+Cartella salvataggio: da_fu_canicatti_23_3_2025_4_28_11
+Cartella sorgente Task Handwriting: C:\Users\hp\Desktop\progetto\handwriting
+Cartella sorgente Task Speech: C:\Users\hp\Desktop\progetto\speech

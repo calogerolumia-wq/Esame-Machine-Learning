@@ -1,0 +1,12 @@
+ID: 23_3_2025_4_12_27
+Nome: 24
+Cognome: 24
+Sesso: Femminile
+Data di Nascita: 28/09/2015
+Mano Dominante: Sinistra
+Classe: Istruzione Primaria
+Malattie Diagnosticate: 
+Note: 
+Cartella salvataggio: da_fu_canicatti_23_3_2025_4_12_27
+Cartella sorgente Task Handwriting: C:\Users\hp\Desktop\progetto\handwriting
+Cartella sorgente Task Speech: C:\Users\hp\Desktop\progetto\speech

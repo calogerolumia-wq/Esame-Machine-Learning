@@ -1,0 +1,25 @@
+# Risultati generati eseguendo il progetto.
+/results/
+
+# Ambienti virtuali Python.
+/.venv/
+/.venv-*/
+/venv/
+
+# Cache Python e strumenti di sviluppo.
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# File locali e copie della consegna.
+/.review/
+/consegna/
+
+# File intermedi LaTeX; PDF e sorgenti restano includibili.
+*.aux
+*.log
+*.out
+*.toc
+*.synctex.gz

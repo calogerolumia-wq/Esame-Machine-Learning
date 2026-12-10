@@ -1,0 +1,12 @@
+ID: 23_3_2025_2_11_8
+Nome: 17
+Cognome: 17
+Sesso: Femminile
+Data di Nascita: 02/04/2015
+Mano Dominante: Destra
+Classe: Istruzione Primaria
+Malattie Diagnosticate: 
+Note: 
+Cartella salvataggio: da_fu_canicatti_23_3_2025_2_11_8
+Cartella sorgente Task Handwriting: C:\Users\hp\Desktop\progetto\handwriting
+Cartella sorgente Task Speech: C:\Users\hp\Desktop\progetto\speech

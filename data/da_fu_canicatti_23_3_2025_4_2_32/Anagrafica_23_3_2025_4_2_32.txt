@@ -1,0 +1,12 @@
+ID: 23_3_2025_4_2_32
+Nome: 23
+Cognome: 23
+Sesso: Maschile
+Data di Nascita: 09/06/2015
+Mano Dominante: Destra
+Classe: Istruzione Primaria
+Malattie Diagnosticate: 
+Note: 
+Cartella salvataggio: da_fu_canicatti_23_3_2025_4_2_32
+Cartella sorgente Task Handwriting: C:\Users\hp\Desktop\progetto\handwriting
+Cartella sorgente Task Speech: C:\Users\hp\Desktop\progetto\speech

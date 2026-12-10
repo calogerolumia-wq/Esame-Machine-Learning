@@ -1,0 +1,12 @@
+ID: 23_3_2025_4_47_46
+Nome: 26
+Cognome: 26
+Sesso: Maschile
+Data di Nascita: 01/09/2015
+Mano Dominante: Destra
+Classe: Istruzione Primaria
+Malattie Diagnosticate: 
+Note: 
+Cartella salvataggio: da_fu_canicatti_23_3_2025_4_47_46
+Cartella sorgente Task Handwriting: C:\Users\hp\Desktop\progetto\handwriting
+Cartella sorgente Task Speech: C:\Users\hp\Desktop\progetto\speech

@@ -1,0 +1,12 @@
+ID: 22_3_2025_21_37_27
+Nome: 08
+Cognome: 08
+Sesso: Maschile
+Data di Nascita: 01/01/1960
+Mano Dominante: Destra
+Classe: Istruzione Primaria
+Malattie Diagnosticate: autismo
+Note: 
+Cartella salvataggio: da_fu_canicatti_22_3_2025_21_37_27
+Cartella sorgente Task Handwriting: C:\Users\hp\Desktop\progetto\handwriting
+Cartella sorgente Task Speech: C:\Users\hp\Desktop\progetto\speech

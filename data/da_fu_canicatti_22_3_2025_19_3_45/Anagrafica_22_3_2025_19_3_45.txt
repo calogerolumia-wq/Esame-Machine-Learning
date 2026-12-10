@@ -1,0 +1,12 @@
+ID: 22_3_2025_19_3_45
+Nome: 04
+Cognome: 04
+Sesso: Maschile
+Data di Nascita: 11/10/2005
+Mano Dominante: Destra
+Classe: Istruzione Superiore
+Malattie Diagnosticate: autismo
+Note: 
+Cartella salvataggio: da_fu_canicatti_22_3_2025_19_3_45
+Cartella sorgente Task Handwriting: C:\Users\hp\Desktop\progetto\handwriting
+Cartella sorgente Task Speech: C:\Users\hp\Desktop\progetto\speech

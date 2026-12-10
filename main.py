@@ -48,7 +48,6 @@ def main(settings=None, output_dir=None):
     print(f"Classe 0: {int(subjects.label.eq(0).sum())} soggetti; "
           f"Classe 1: {int(subjects.label.eq(1).sum())} soggetti.")
     print(f"CSV esclusi: {empty_count} vuoti, {invalid_count} non validi.")
-    assumed_count = int(subjects.label_source.eq("assumed_class_0").sum())
 
     # 2. metadata contiene una riga per task. La divisione viene invece
     # decisa sugli ID dei soggetti, poi estesa a tutti i loro task.
@@ -123,7 +122,6 @@ def main(settings=None, output_dir=None):
         "created_utc": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC"),
         "subject_count": len(subjects), "task_count": len(metadata),
         "csv_count": len(audit), "empty_csv": empty_count, "invalid_csv": invalid_count,
-        "default_class_0_subjects": assumed_count,
         "sequence_min": int(lengths.min()), "sequence_max": int(lengths.max()),
         "sequence_samples": int(lengths.sum()),
         "feature_count": features.shape[1], "best_epoch": best_epoch,
@@ -135,8 +133,6 @@ def main(settings=None, output_dir=None):
     save_results(output_dir, task_results, subject_results, metrics, subject_split, history, summary)
     plot_confusion_matrices(metrics, output_dir)
     plot_training_history(history, best_epoch, output_dir)
-    subjects.to_csv(output_dir / "subject_labels.csv", index=False)
-    audit.to_csv(output_dir / "data_audit.csv", index=False)
 
     # Il terminale mostra una tabella breve; i CSV conservano tutta la precisione.
     console_table = metrics[["model", "level", "count", "accuracy", "precision", "recall", "f1"]].copy()

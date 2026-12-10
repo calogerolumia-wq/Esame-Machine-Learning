@@ -14,7 +14,7 @@ import torch
 
 from config import Settings
 from data_loader import diagnosis_to_label, read_task_csv
-from evaluation import evaluate_models, majority_vote
+from evaluation import evaluate_models, majority_vote, save_results
 from feature_engineering import extract_features
 from models import LSTMClassifier, pad_batch, predict_lstm
 from preprocessing import clean_task, full_sequence, split_subjects, standardize_sequences
@@ -22,6 +22,32 @@ from preprocessing import clean_task, full_sequence, split_subjects, standardize
 
 class ProjectTests(unittest.TestCase):
     """Ogni controllo costruisce un piccolo caso con risultato noto."""
+    def test_saved_results_keep_main_files_and_separate_details(self):
+        metadata = pd.DataFrame({"subject_id": ["S1", "S2"],
+                                 "task_id": ["1.csv", "1.csv"], "label": [0, 1]})
+        tasks, subjects, metrics = evaluate_models(metadata, [0, 1], [1, 1])
+        split = pd.DataFrame({"subject_id": ["S1", "S2", "S3"], "label": [0, 1, 0],
+                              "task_count": [1, 1, 1], "split": ["train", "validation", "test"]})
+        history = pd.DataFrame({"epoch": [1], "train_loss": [.7],
+                                "validation_loss": [.6], "validation_f1": [.8]})
+        summary = {"created_utc": "test", "subject_count": 3, "task_count": 3,
+                   "csv_count": 3, "empty_csv": 0, "invalid_csv": 0,
+                   "sequence_samples": 9, "sequence_min": 3, "sequence_max": 3,
+                   "svm_C": 1., "svm_gamma": "scale", "feature_count": 22,
+                   "best_epoch": 1, "settings": {}, "svm_trials": [],
+                   "python": "test", "system": "test", "packages": {}}
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory)
+            save_results(output, tasks, subjects, metrics, split, history, summary)
+            self.assertEqual({p.name for p in output.iterdir()}, {"summary.txt", "metrics.csv", "dettagli"})
+            expected = {"task_predictions.csv": tasks, "subject_predictions.csv": subjects,
+                        "subject_split.csv": split, "lstm_history.csv": history}
+            self.assertEqual({p.name for p in (output / "dettagli").iterdir()}, set(expected))
+            for name, frame in expected.items():
+                pd.testing.assert_frame_equal(pd.read_csv(output / "dettagli" / name), frame)
+                self.assertIn(f"dettagli/{name}", (output / "summary.txt").read_text(encoding="utf-8"))
+            pd.testing.assert_frame_equal(pd.read_csv(output / "metrics.csv"), metrics)
+
     def test_missing_diagnoses_are_assumptions_not_explicit_labels(self):
         """Controlla che tutti i modi di rappresentare un campo vuoto diano 0."""
         self.assertEqual(diagnosis_to_label("autismo")[0], 1)

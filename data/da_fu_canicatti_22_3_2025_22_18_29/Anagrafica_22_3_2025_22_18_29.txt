@@ -1,0 +1,12 @@
+ID: 22_3_2025_22_18_29
+Nome: 10
+Cognome: 10
+Sesso: Femminile
+Data di Nascita: 02/08/2010
+Mano Dominante: Destra
+Classe: Istruzione Secondaria
+Malattie Diagnosticate: autismo
+Note: 
+Cartella salvataggio: da_fu_canicatti_22_3_2025_22_18_29
+Cartella sorgente Task Handwriting: C:\Users\hp\Desktop\progetto\handwriting
+Cartella sorgente Task Speech: C:\Users\hp\Desktop\progetto\speech

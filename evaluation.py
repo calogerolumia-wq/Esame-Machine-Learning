@@ -6,6 +6,18 @@ import pandas as pd
 from sklearn.metrics import accuracy_score, confusion_matrix, precision_recall_fscore_support
 
 
+RESULT_FILES = [
+    "summary.txt: riepilogo, parametri e significato dei risultati.",
+    "metrics.csv: confronto dei modelli per task e soggetto.",
+    "confusion_matrices.png: quattro matrici di confusione sul test.",
+    "training_curves.png: loss e F1 di validation, con epoca selezionata.",
+    "dettagli/task_predictions.csv: decisioni per ogni task del test.",
+    "dettagli/subject_predictions.csv: voti, pareggi e decisioni per soggetto.",
+    "dettagli/subject_split.csv: assegnazione dei soggetti alle partizioni.",
+    "dettagli/lstm_history.csv: misure e durata di ogni epoca.",
+]
+
+
 def majority_vote(task_predictions, tie_class=0):
     """Riduce le decisioni dei task a una decisione per soggetto.
 
@@ -73,17 +85,20 @@ def evaluate_models(metadata, svm_predictions, lstm_predictions, tie_class=0):
 def save_results(output_dir, task_results, subject_results, metrics, subject_split, history, summary):
     """Scrive metriche, predizioni, split, storico e riepilogo nella cartella del seed.
 
-    main.py aggiunge provenienza delle etichette, audit e i due grafici.
+    I file principali restano nella cartella del seed; le tabelle di supporto
+    sono in dettagli/. main.py aggiunge i due grafici.
     Una nuova esecuzione dello stesso seed aggiorna gli stessi file.
     """
     output_dir = Path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
+    details_dir = output_dir / "dettagli"
+    details_dir.mkdir(exist_ok=True)
     # Si salvano solo i dati necessari per leggere e ricostruire il confronto.
     metrics.to_csv(output_dir / "metrics.csv", index=False)
-    task_results.to_csv(output_dir / "task_predictions.csv", index=False)
-    subject_results.to_csv(output_dir / "subject_predictions.csv", index=False)
-    subject_split.to_csv(output_dir / "subject_split.csv", index=False)
-    history.to_csv(output_dir / "lstm_history.csv", index=False)
+    task_results.to_csv(details_dir / "task_predictions.csv", index=False)
+    subject_results.to_csv(details_dir / "subject_predictions.csv", index=False)
+    subject_split.to_csv(details_dir / "subject_split.csv", index=False)
+    history.to_csv(details_dir / "lstm_history.csv", index=False)
 
     best_row = history.loc[history["epoch"].eq(summary["best_epoch"])].iloc[0]
     lines = ["CONFRONTO SVM / LSTM", f"Esecuzione: {summary['created_utc']}", "",
@@ -113,17 +128,7 @@ def save_results(output_dir, task_results, subject_results, metrics, subject_spl
               "TN: 0 correttamente classificati; FP: 0 classificati come 1; FN: 1 classificati come 0; TP: 1 correttamente classificati.",
               "I risultati per soggetto derivano dal voto dei task. In parita' si usa la classe fissata nei parametri.",
               "Il numero ridotto di soggetti di test limita la stabilita' delle percentuali.",
-              "", "CONTENUTO DELLA CARTELLA RESULTS",
-              "summary.txt: questo riepilogo, con parametri e significato dei risultati.",
-              "metrics.csv: le quattro righe di confronto (due modelli, due livelli).",
-              "task_predictions.csv: una riga per CSV del test, con label e decisioni dei due modelli.",
-              "subject_predictions.csv: una riga per soggetto del test, con voti e decisioni finali.",
-              "subject_split.csv: ID e gruppo di appartenenza di ogni soggetto.",
-              "lstm_history.csv: loss di training, loss e F1 di validation per tutte le epoche.",
-              "confusion_matrices.png: quattro matrici con riferimento sulle righe e predizione sulle colonne.",
-              "training_curves.png: loss e F1 di validation per epoca, con epoca selezionata.",
-              "subject_labels.csv: inventario delle etichette e relativa origine.",
-              "data_audit.csv: controlli e motivo di inclusione/esclusione per ogni CSV.",
+              "", "CONTENUTO DELLA CARTELLA RESULTS", *RESULT_FILES,
               "", "PARAMETRI DELL'ESECUZIONE"]
     lines.extend(f"{name} = {value}" for name, value in summary["settings"].items())
     lines += ["", "CONFIGURAZIONI SVM PROVATE SU VALIDATION"]

@@ -1,0 +1,12 @@
+ID: 22_3_2025_19_45_58
+Nome: 06
+Cognome: 06
+Sesso: Maschile
+Data di Nascita: 24/12/2007
+Mano Dominante: Destra
+Classe: Istruzione Superiore
+Malattie Diagnosticate: autismo
+Note: 
+Cartella salvataggio: da_fu_canicatti_22_3_2025_19_45_58
+Cartella sorgente Task Handwriting: C:\Users\hp\Desktop\progetto\handwriting
+Cartella sorgente Task Speech: C:\Users\hp\Desktop\progetto\speech

@@ -1,0 +1,12 @@
+ID: 23_3_2025_3_11_11
+Nome: 20
+Cognome: 20
+Sesso: Maschile
+Data di Nascita: 10/01/2015
+Mano Dominante: Destra
+Classe: Istruzione Primaria
+Malattie Diagnosticate: 
+Note: 
+Cartella salvataggio: da_fu_canicatti_23_3_2025_3_11_11
+Cartella sorgente Task Handwriting: C:\Users\hp\Desktop\progetto\handwriting
+Cartella sorgente Task Speech: C:\Users\hp\Desktop\progetto\speech

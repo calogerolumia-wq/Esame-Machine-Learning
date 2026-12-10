@@ -1,0 +1,12 @@
+ID: 22_3_2025_19_18_21
+Nome: 05
+Cognome: 05
+Sesso: Maschile
+Data di Nascita: 01/01/2009
+Mano Dominante: Sinistra
+Classe: Istruzione Superiore
+Malattie Diagnosticate: autismo
+Note: 
+Cartella salvataggio: da_fu_canicatti_22_3_2025_19_18_21
+Cartella sorgente Task Handwriting: C:\Users\hp\Desktop\progetto\handwriting
+Cartella sorgente Task Speech: C:\Users\hp\Desktop\progetto\speech

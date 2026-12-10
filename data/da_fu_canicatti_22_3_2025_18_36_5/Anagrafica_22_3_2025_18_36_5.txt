@@ -1,0 +1,12 @@
+ID: 22_3_2025_18_36_5
+Nome: 03
+Cognome: 03
+Sesso: Maschile
+Data di Nascita: 13/08/2015
+Mano Dominante: Sinistra
+Classe: Istruzione Primaria
+Malattie Diagnosticate: autismo
+Note: 
+Cartella salvataggio: da_fu_canicatti_22_3_2025_18_36_5
+Cartella sorgente Task Handwriting: C:\Users\hp\Desktop\progetto\handwriting
+Cartella sorgente Task Speech: C:\Users\hp\Desktop\progetto\speech

@@ -1,0 +1,12 @@
+ID: 22_3_2025_23_11_46
+Nome: 12
+Cognome: 12
+Sesso: Femminile
+Data di Nascita: 18/06/2002
+Mano Dominante: Destra
+Classe: Istruzione Secondaria
+Malattie Diagnosticate: autismo
+Note: 
+Cartella salvataggio: da_fu_canicatti_22_3_2025_23_11_46
+Cartella sorgente Task Handwriting: C:\Users\hp\Desktop\progetto\handwriting
+Cartella sorgente Task Speech: C:\Users\hp\Desktop\progetto\speech
