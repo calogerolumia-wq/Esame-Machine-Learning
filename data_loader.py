@@ -22,13 +22,10 @@ def read_subject_info(path):
 
 
 def diagnosis_to_label(diagnosis, missing_policy="assume_class_0"):
-    """Applica la codifica binaria; un campo assente o vuoto riceve classe 0.
+    """Restituisce etichetta e origine secondo la codifica descritta nel README.
 
-    Restituisce la label e la sua origine per il riepilogo interno dei dati.
-    La corrispondenza fra codici e classi e' riportata nel README.
+    missing_policy controlla la gestione dei campi diagnostici vuoti o mancanti.
     """
-    # Normalizza maiuscole e spazi. None, stringa vuota e soli spazi
-    # vengono trattati nello stesso modo, secondo la regola del progetto.
     if missing_policy not in {"assume_class_0", "error"}:
         raise ValueError("Politica per diagnosi mancanti non riconosciuta.")
     value = " ".join((diagnosis or "").casefold().split())
@@ -111,7 +108,6 @@ def load_dataset(data_dir, settings):
             frame, read_info = read_task_csv(csv_path)
             entry = {"subject_id": subject_id, "task_id": csv_path.name, **read_info}
             if frame.empty:
-                # Un CSV vuoto non e' un esempio di training.
                 audit.append({**entry, "status": "empty", "valid_rows": 0})
                 continue
             series, clean_info = clean_task(frame, settings.sample_interval)

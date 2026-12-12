@@ -65,7 +65,6 @@ def evaluate_models(metadata, svm_predictions, lstm_predictions, tie_class=0):
     metric_rows, voting_tables = [], []
 
     for name in ["svm", "lstm"]:
-        # Per ogni modello si usa la stessa funzione di voting e valutazione.
         current_tasks = task_results[["subject_id", "label"]].copy()
         current_tasks["prediction"] = task_results[f"{name}_prediction"]
         votes = majority_vote(current_tasks, tie_class)
@@ -93,7 +92,6 @@ def save_results(output_dir, task_results, subject_results, metrics, subject_spl
     output_dir.mkdir(parents=True, exist_ok=True)
     details_dir = output_dir / "dettagli"
     details_dir.mkdir(exist_ok=True)
-    # Si salvano solo i dati necessari per leggere e ricostruire il confronto.
     metrics.to_csv(output_dir / "metrics.csv", index=False)
     task_results.to_csv(details_dir / "task_predictions.csv", index=False)
     subject_results.to_csv(details_dir / "subject_predictions.csv", index=False)

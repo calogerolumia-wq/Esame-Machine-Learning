@@ -2,8 +2,7 @@
 
 import matplotlib
 
-# Agg salva il grafico senza aprire finestre, anche quando il programma
-# viene eseguito da terminale su un computer privo di interfaccia grafica.
+# Backend per salvare i grafici da terminale.
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
@@ -27,7 +26,7 @@ def plot_confusion_matrices(metrics, output_dir):
                  title=f"{row.model} - {level_name} (n={row.count})")
     figure.suptitle("Matrici di confusione sul test", fontsize=13)
     figure.savefig(output_dir / "confusion_matrices.png", dpi=160)
-    plt.close(figure)  # Libera la figura dopo il salvataggio.
+    plt.close(figure)
 
 
 def plot_training_history(history, best_epoch, output_dir):

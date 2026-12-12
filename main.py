@@ -25,8 +25,7 @@ from preprocessing import full_sequence, split_subjects, standardize_sequences
 
 def main(settings=None, output_dir=None):
     """Carica i task, addestra i modelli e valuta lo stesso insieme di test."""
-    # I percorsi dipendono dalla posizione di main.py, non dalla cartella
-    # da cui viene aperto il terminale. Una cartella separata conserva ogni seed.
+    # Percorsi relativi allo script e risultati separati per seed.
     root = Path(__file__).resolve().parent
     data_dir = root / "data"
     settings = settings or Settings()
@@ -38,8 +37,7 @@ def main(settings=None, output_dir=None):
     set_seed(settings.seed, settings.cpu_threads)
     device = torch.device(settings.device)
 
-    # 1. Un elemento di tasks contiene una sola registrazione CSV completa.
-    # subjects descrive le persone; audit permette di contare i CSV esclusi.
+    # Caricamento dei task e conteggio dei CSV esclusi.
     print("Caricamento dei dati...", flush=True)
     tasks, subjects, audit = load_dataset(data_dir, settings)
     empty_count = int(audit["status"].eq("empty").sum())
@@ -49,8 +47,7 @@ def main(settings=None, output_dir=None):
           f"Classe 1: {int(subjects.label.eq(1).sum())} soggetti.")
     print(f"CSV esclusi: {empty_count} vuoti, {invalid_count} non validi.")
 
-    # 2. metadata contiene una riga per task. La divisione viene invece
-    # decisa sugli ID dei soggetti, poi estesa a tutti i loro task.
+    # Lo split per soggetto viene esteso a tutti i suoi task.
     metadata = pd.DataFrame([
         {key: task[key] for key in ["subject_id", "task_id", "label"]}
         for task in tasks
@@ -61,8 +58,7 @@ def main(settings=None, output_dir=None):
     metadata["split"] = metadata["subject_id"].map(
         subject_split.set_index("subject_id")["split"])
 
-    # 3. Si costruiscono due ingressi diversi sugli stessi task e nello
-    # stesso ordine: matrice (task, 22) e lista di array (campioni reali, 5).
+    # Stessi task e stesso ordine: 22 feature per SVM, sequenze complete per LSTM.
     feature_frame = pd.DataFrame([extract_features(task["series"]) for task in tasks])
     features = feature_frame.to_numpy()
     sequences = [full_sequence(task["series"]) for task in tasks]
@@ -76,8 +72,7 @@ def main(settings=None, output_dir=None):
     for name, mask in [("Training", train_mask), ("Validation", validation_mask), ("Test", test_mask)]:
         print(f"{name}: {metadata.loc[mask, 'subject_id'].nunique()} soggetti, {int(mask.sum())} task")
 
-    # 4. La SVM confronta C e gamma sulla validation. Lo scaler delle feature
-    # fa parte della sua pipeline e viene stimato soltanto sul training.
+    # Selezione SVM sulla validation; scaler stimato sul training nella pipeline.
     print("\nSVM: addestramento e selezione dei parametri...", flush=True)
     svm_model, svm_trials = train_svm(
         features[train_mask], labels[train_mask],
@@ -85,8 +80,7 @@ def main(settings=None, output_dir=None):
     selected_svm = svm_model.named_steps["svc"]
     print(f"SVM selezionata: C={selected_svm.C}, gamma={selected_svm.gamma}.")
 
-    # 5. Anche i canali delle sequenze sono standardizzati sul solo training.
-    # Lo scaler serve al calcolo; non occorre salvarlo per questo confronto.
+    # Standardizzazione dei canali con le statistiche del solo training.
     train_sequences, validation_sequences, test_sequences, _ = standardize_sequences(
         *[[sequence for sequence, keep in zip(sequences, mask) if keep]
           for mask in [train_mask, validation_mask, test_mask]])
@@ -96,28 +90,25 @@ def main(settings=None, output_dir=None):
         train_sequences, labels[train_mask], validation_sequences,
         labels[validation_mask], settings, device)
 
-    # 6. Il test viene utilizzato dopo la selezione di entrambi i modelli.
-    # Per la LSTM una probabilita' >= 0.5 produce la classe 1.
+    # Valutazione sul test dopo la selezione dei modelli.
     test_metadata = metadata.loc[test_mask].reset_index(drop=True)
     svm_predictions = svm_model.predict(features[test_mask])
     lstm_probabilities = predict_lstm(lstm_model, test_sequences, settings.batch_size, device)
     lstm_predictions = (lstm_probabilities >= 0.5).astype(int)
     task_results, subject_results, metrics = evaluate_models(
         test_metadata, svm_predictions, lstm_predictions, settings.tie_class)
-    # Provenienza della label sempre affiancata alle predizioni.
+    # Origine delle etichette nelle tabelle delle predizioni.
     label_sources = subjects.set_index("subject_id")["label_source"]
     task_results["label_source"] = task_results.subject_id.map(label_sources)
     subject_results["label_source"] = subject_results.subject_id.map(label_sources)
 
-    # 7. Nel file dei soggetti si conservano anche l'ID originale e il numero
-    # dei task, cosi' S01, S02, ecc. restano riconducibili alle cartelle dei dati.
+    # ID originali e conteggi permettono di risalire ai soggetti del dataset.
     task_counts = metadata.groupby("subject_id").size()
     subject_split = subject_split.merge(
         subjects[["subject_id", "source_id", "label_source"]], on="subject_id", validate="one_to_one")
     subject_split["task_count"] = subject_split["subject_id"].map(task_counts)
 
-    # Parametri e controlli aggregati confluiscono nel riepilogo leggibile,
-    # evitando molti piccoli file JSON e inventari separati.
+    # Configurazione e ambiente dell'esperimento.
     summary = {
         "created_utc": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC"),
         "subject_count": len(subjects), "task_count": len(metadata),
@@ -134,7 +125,6 @@ def main(settings=None, output_dir=None):
     plot_confusion_matrices(metrics, output_dir)
     plot_training_history(history, best_epoch, output_dir)
 
-    # Il terminale mostra una tabella breve; i CSV conservano tutta la precisione.
     console_table = metrics[["model", "level", "count", "accuracy", "precision", "recall", "f1"]].copy()
     console_table["level"] = console_table["level"].map({"task": "Task", "subject": "Soggetti"})
     console_table = console_table.rename(columns={"model": "Modello", "level": "Livello", "count": "N",

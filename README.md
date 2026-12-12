@@ -8,12 +8,11 @@ una classificazione per soggetto. La LSTM usa tutti i campioni validi della sequ
 
 Il dataset contiene 29 soggetti, 594 CSV e 505 task utilizzabili (89 CSV vuoti),
 per 2.022.916 campioni. Le classi utilizzate sono 0 (Non autismo) e 1 (Autismo).
-La codifica assegna 1 alle indicazioni di autismo e 0 alle indicazioni di assenza; per convenzione del progetto, i campi diagnostici vuoti o mancanti ricevono 0.
+La codifica assegna 1 alle indicazioni di autismo e 0 alle indicazioni di assenza;
+per convenzione del progetto, i campi diagnostici vuoti o mancanti ricevono 0.
 ID, diagnosi e provenienza delle label non sono feature di ingresso.
 
 Per eseguire il training la cartella `data/` deve trovarsi accanto a `main.py`.
-La cartella `data/` è destinata a essere inclusa nel repository insieme al codice,
-così da poter eseguire il progetto dopo aver installato le dipendenze.
 
 Il caricamento richiede questa organizzazione, ripetuta per ciascun soggetto:
 
@@ -36,8 +35,7 @@ causato dalle virgole decimali nei campi display successivi. I timestamp servono
 all'ordinamento; l'asse temporale usa 5 ms tra campioni, come indicato nella consegna.
 Valori numerici mancanti vengono interpolati soltanto all'interno del task.
 Task con meno di tre campioni validi o un intero canale mancante vengono esclusi.
-`Phase` distingue contatto e stroke. Nel dataset verificato non sono necessarie
-interpolazioni o eliminazioni di timestamp; i controlli restano disponibili.
+`Phase` distingue contatto e stroke.
 
 ## Modelli
 
@@ -146,14 +144,12 @@ La sottocartella `dettagli/` contiene le tabelle utili per ricostruire il confro
 | subject_split.csv | Split per soggetto, ID originale, task e origine della label |
 | lstm_history.csv | Loss, F1 di validation e durata delle epoche |
 
-I conteggi dei dati usati e dei CSV esclusi sono nel riepilogo; non si generano
-inventari aggiuntivi `subject_labels.csv` o `data_audit.csv`.
+Il riepilogo riporta anche i conteggi dei dati utilizzati e dei CSV esclusi.
 
 Le metriche effettive vanno lette nei file generati da un'esecuzione completata.
-Questo README non riporta risultati di versioni precedenti del modello.
 I modelli e gli scaler non vengono salvati su disco.
 
-## Codice e preparazione dell'esame
+## Struttura del codice
 
 | File | Responsabilità |
 |---|---|
@@ -166,8 +162,3 @@ I modelli e gli scaler non vengono salvati su disco.
 | main.py | Un esperimento completo |
 | repeated_evaluation.py | Tre esperimenti e riepilogo delle metriche |
 | test_project.py | Test di dati, split, scaler, padding, gradienti e ordine |
-
-Il pacchetto di consegna preparato in precedenza comprende anche guida, domande
-d'esame, presentazione e risultati.
-Questi materiali non sono presenti nella cartella di lavoro attuale: vanno aggiunti
-se si vuole pubblicare su GitHub l'intero contenuto della consegna.

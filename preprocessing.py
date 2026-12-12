@@ -77,7 +77,7 @@ def standardize_sequences(train_sequences, validation_sequences, test_sequences)
         scaler.partial_fit(sequence)
 
     def transform(sequences):
-        """Applica le statistiche gia' stimate e ripristina la forma originale."""
+        """Applica lo scaler conservando la lunghezza di ogni sequenza."""
         return [scaler.transform(sequence).astype(np.float32) for sequence in sequences]
 
     return transform(train_sequences), transform(validation_sequences), transform(test_sequences), scaler

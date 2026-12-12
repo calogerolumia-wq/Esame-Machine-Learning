@@ -6,7 +6,7 @@ import numpy as np
 def extract_features(series):
     """Restituisce le 22 feature di un task sotto forma di dizionario ordinato.
 
-    Le feature sono calcolate sulla serie pulita prima del ricampionamento.
+    Le feature sono calcolate su tutti i campioni della serie pulita.
     Coordinate e pressione rimangono nelle unita' del dispositivo.
     """
     features = {}
@@ -15,7 +15,7 @@ def extract_features(series):
     for column in ["x", "y", "pressure"]:
         values = series[column].to_numpy()
         features[f"{column}_mean"] = float(values.mean())
-        features[f"{column}_std"] = float(values.std(ddof=0))  # Divisore N.
+        features[f"{column}_std"] = float(values.std(ddof=0))
         features[f"{column}_min"] = float(values.min())
         features[f"{column}_max"] = float(values.max())
 
@@ -23,7 +23,6 @@ def extract_features(series):
     position = series[["x", "y"]].to_numpy()
     stroke_id = series["stroke_id"].to_numpy()
     time_step = np.diff(time)
-    # Differenze tra posizioni consecutive divise per il tempo: vettori velocita'.
     velocity = np.diff(position, axis=0) / time_step[:, None]
     # Non si misura come scrittura il salto da uno stroke al successivo.
     valid_edges = (stroke_id[:-1] > 0) & (stroke_id[:-1] == stroke_id[1:])

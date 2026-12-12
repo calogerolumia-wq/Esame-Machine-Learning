@@ -110,9 +110,9 @@ class LSTMClassifier(nn.Module):
 def predict_lstm(model, sequences, batch_size, device):
     """Restituisce le probabilita' nello stesso ordine delle sequenze ricevute."""
     loader = sequence_loader(sequences, np.arange(len(sequences)), batch_size)
-    model.eval()  # Imposta la modalita' dei moduli; no_grad disabilita il grafo.
+    model.eval()
     probabilities = np.empty(len(sequences), dtype=np.float32)
-    with torch.no_grad():  # Non serve costruire il grafo dei gradienti per predire.
+    with torch.no_grad():
         for inputs, lengths, indices in loader:
             probabilities[indices.numpy()] = model(inputs.to(device), lengths).cpu().numpy()
     return np.asarray(probabilities)
@@ -140,12 +140,12 @@ def train_lstm(train_sequences, train_labels, validation_sequences, validation_l
         total_loss = 0.0
         for inputs, lengths, labels in loader:
             inputs, labels = inputs.to(device), labels.to(device)
-            optimizer.zero_grad()  # Azzera i gradienti del batch precedente.
+            optimizer.zero_grad()
             probabilities = model(inputs, lengths)
             loss = criterion(probabilities, labels)
-            loss.backward()  # Propaga l'errore attraverso la rete e gli istanti.
+            loss.backward()
             nn.utils.clip_grad_norm_(model.parameters(), settings.gradient_clip)
-            optimizer.step()  # Aggiorna i pesi usando i gradienti calcolati.
+            optimizer.step()
             # Pesa la loss con la dimensione del batch: l'ultimo puo' essere piu' piccolo.
             total_loss += loss.item() * len(inputs)
 
