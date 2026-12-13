@@ -22,16 +22,16 @@ def read_subject_info(path):
 
 
 def diagnosis_to_label(diagnosis, missing_policy="assume_class_0"):
-    """Restituisce etichetta e origine secondo la codifica descritta nel README.
+    """Restituisce etichetta e origine.
 
     missing_policy controlla la gestione dei campi diagnostici vuoti o mancanti.
     """
     if missing_policy not in {"assume_class_0", "error"}:
-        raise ValueError("Politica per diagnosi mancanti non riconosciuta.")
+        raise ValueError("missing_policy deve essere 'assume_class_0' o 'error'.")
     value = " ".join((diagnosis or "").casefold().split())
     if value == "":
         if missing_policy == "error":
-            raise ValueError("Diagnosi mancante: la classe deve essere verificata con chi ha raccolto i dati.")
+            raise ValueError("Diagnosi mancante: impossibile assegnare etichetta.")
         return 0, "assumed_class_0"
     if value in {"autismo", "autistico", "autistica", "asd", "disturbo dello spettro autistico"}:
         return 1, "explicit_class_1"
@@ -41,10 +41,10 @@ def diagnosis_to_label(diagnosis, missing_policy="assume_class_0"):
 
 
 def read_task_csv(path):
-    """Legge i cinque campi iniziali, stabili anche nei CSV con virgole decimali.
+    """Legge i cinque campi iniziali
 
     PointDisplayX/Y possono contenere virgole decimali non racchiuse fra
-    virgolette: le righe hanno allora 19 o 20 campi, contro i 18 dell'header.
+    virgolette: le righe hanno 19 o 20 campi, contro i 18 dell'header.
     Timestamp, PointX, PointY, Phase e Pressure precedono quei campi.
     csv.reader permette di leggerli senza spostare implicitamente le colonne.
     """

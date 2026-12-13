@@ -1,4 +1,4 @@
-"""Raccoglie le quattro matrici di confusione in un solo file PNG."""
+"""Raccoglie le quattro matrici di confusione in un file PNG."""
 
 import matplotlib
 
