@@ -61,11 +61,21 @@ Il progetto richiede **Python 3.10+**. Le principali librerie utilizzate includo
 - `pandas`, `numpy` — caricamento e preparazione dei dati
 - `matplotlib` — matrici di confusione e curve di training
 
-Per installare i requisiti:
+### Ambiente virtuale (facoltativo)
+
+È consigliato creare e attivare un ambiente virtuale prima di installare le dipendenze.
 
 ```powershell
 python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\Activate.ps1
+```
+
+### Installazione delle dipendenze
+
+Esegui questo comando dalla cartella principale del progetto.
+
+```powershell
+pip install -r requirements.txt
 ```
 
 ---
@@ -109,7 +119,7 @@ Esegui i comandi PowerShell dalla cartella principale del progetto. Prima di avv
 Per eseguire l'esperimento singolo (SVM + LSTM, seed 42):
 
 ```powershell
-.\.venv\Scripts\python.exe main.py
+python main.py
 ```
 
 ### 2. Valutazione ripetuta
@@ -117,7 +127,7 @@ Per eseguire l'esperimento singolo (SVM + LSTM, seed 42):
 Per ripetere il confronto su tre seed (42, 43, 44) con media e deviazione standard:
 
 ```powershell
-.\.venv\Scripts\python.exe repeated_evaluation.py
+python repeated_evaluation.py
 ```
 
 Lo script salva la media e la deviazione standard in `results/full_sequences/repeated_summary.csv`. Le tre suddivisioni possono condividere soggetti.
@@ -125,7 +135,7 @@ Lo script salva la media e la deviazione standard in `results/full_sequences/rep
 ### 3. Test automatici
 
 ```powershell
-.\.venv\Scripts\python.exe -m unittest test_project.py -v
+python -m unittest test_project.py -v
 ```
 
 ### 4. Configurazione e risultati
